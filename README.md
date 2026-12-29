@@ -1,5 +1,7 @@
 <!-- mcp-name: io.github.cyhaolabs/classeviva-mcp -->
 
+<img src="assets/icon.png" width="96" height="96" alt="Uno zaino con una spina elettrica">
+
 # Chiedi alla tua AI che compiti hai domani.
 
 Collega il registro ClasseViva a Claude, Codex, Cursor, VS Code, Gemini e altri: gira sul tuo computer, è gratis ed è un progetto indipendente (non è di Spaggiari).

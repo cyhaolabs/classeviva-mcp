@@ -1,5 +1,7 @@
 <!-- mcp-name: io.github.cyhaolabs/classeviva-mcp -->
 
+<img src="assets/icon.png" width="96" height="96" alt="A school backpack with a power plug">
+
 # Ask your AI what homework you have tomorrow.
 
 Connect Italy's Spaggiari ClasseViva school register to Claude, Codex, Cursor, VS Code, Gemini, and more. Runs locally on your computer, free and open source, independent project (not affiliated with Spaggiari).
