@@ -411,7 +411,7 @@ def _context_out(ctx: Any, *, full_timetable: bool = True) -> dict[str, Any]:
 
 
 def _tool_error_result(message: str) -> CallToolResult:
-    return CallToolResult(content=[TextContent(type="text", text=message)], is_error=True)
+    return CallToolResult(content=_annotate_demo_result([TextContent(type="text", text=message)]), is_error=True)
 
 
 def _annotate_demo_result(result: Any) -> Any:
@@ -1921,38 +1921,53 @@ def _parse_date(value: str, fallback: str) -> str:
         return fallback
 
 
+def _label_demo_resource(fn: Callable[..., Any]) -> Callable[..., Any]:
+    @functools.wraps(fn)
+    async def wrapper(*args: Any, **kwargs: Any) -> Any:
+        return _annotate_demo_result(await fn(*args, **kwargs))
+
+    return wrapper
+
+
+@_label_demo_resource
 async def _resource_profile() -> dict[str, Any]:
     """Data/ora, profilo, contesto studente, materie e orario in un unico documento."""
     return await get_today_context()
 
 
+@_label_demo_resource
 async def _resource_subjects() -> dict[str, Any]:
     """Elenco completo delle materie con i relativi professori."""
     subjects = await _client.get_subjects()
     return {"count": len(subjects), "subjects": [s.model_dump() for s in subjects]}
 
 
+@_label_demo_resource
 async def _resource_notices() -> dict[str, Any]:
     """Elenco delle circolari (bacheca) senza segnarle come lette."""
     notices = await _client.list_notices()
     return {"count": len(notices), "notices": [n.model_dump() for n in notices]}
 
 
+@_label_demo_resource
 async def _resource_grades() -> dict[str, Any]:
     """Voti, medie per materia e materie insufficienti."""
     return await get_grades()
 
 
+@_label_demo_resource
 async def _resource_absences() -> dict[str, Any]:
     """Assenze, ritardi e uscite anticipate, con quelle da giustificare."""
     return await get_absences()
 
 
+@_label_demo_resource
 async def _resource_homework(days: str) -> dict[str, Any]:
     """Compiti e consegne dei prossimi `days` giorni (1-60, default 7)."""
     return await get_homework(days_ahead=_parse_days(days))
 
 
+@_label_demo_resource
 async def _resource_agenda(start_date: str, end_date: str) -> dict[str, Any]:
     """Eventi dell'agenda (compiti, verifiche, note) nel periodo indicato."""
     return await get_agenda(
@@ -1961,6 +1976,7 @@ async def _resource_agenda(start_date: str, end_date: str) -> dict[str, Any]:
     )
 
 
+@_label_demo_resource
 async def _resource_lessons(start_date: str, end_date: str) -> dict[str, Any]:
     """Lezioni svolte e argomenti spiegati nel periodo indicato."""
     return await get_lessons(

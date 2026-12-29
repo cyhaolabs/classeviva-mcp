@@ -1035,6 +1035,7 @@ async def _cmd_cli_tool(args: argparse.Namespace) -> int:
     except (MissingCredentialsError, ClasseVivaError, PermissionError, ValueError) as exc:
         print(f"Errore: {exc}", file=sys.stderr)
         return 1
+    data = server._annotate_demo_result(data)
     if args.compact:
         print(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     else:

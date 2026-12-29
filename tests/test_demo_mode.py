@@ -216,3 +216,17 @@ def test_env_var_classeviva_demo_enables_demo_on_import(tmp_path: Path) -> None:
     assert data["demo_mode"] is True
     assert "MODALITÀ PROVA" in data["demo_notice"]
     assert data["today"] == date.today().isoformat() or len(data["today"]) == 10
+
+
+@pytest.mark.asyncio
+async def test_demo_labels_resources_errors_and_cli_data(
+    capsys: pytest.CaptureFixture[str], restore_server_after_demo: Any
+) -> None:
+    server.enable_demo_mode()
+    result = await server.mcp.call_tool("prepare_attachment", {})
+    assert result.is_error and "MODALITÀ PROVA" in str(result.content)
+    for endpoint in ("profile", "subjects", "notices", "grades", "absences", "homework/7"):
+        resources = await server.mcp.read_resource(f"classeviva://{endpoint}")
+        assert "demo_mode" in str(list(resources)), endpoint
+    assert await cli._cmd_cli_tool(cli.build_parser().parse_args(["grades"])) == 0
+    assert json.loads(capsys.readouterr().out)["demo_mode"] is True
