@@ -6,8 +6,6 @@
 
 Collega il registro ClasseViva a Claude, Codex, Cursor, VS Code, Gemini e altri: gira sul tuo computer, è gratis ed è un progetto indipendente (non è di Spaggiari).
 
-> **La 1.8.0 arriva su PyPI tra poco.** Finché non c'è, nei comandi qui sotto scrivi `uvx --from https://github.com/cyhaolabs/classeviva-mcp/archive/refs/heads/main.zip classeviva-mcp` al posto di `uvx classeviva-mcp`.
-
 *Also available in [English](https://github.com/cyhaolabs/classeviva-mcp/blob/main/README.en.md).*
 
 ![Esempio reale di classeviva-mcp demo](https://raw.githubusercontent.com/cyhaolabs/classeviva-mcp/main/assets/demo-output.png)

@@ -2,8 +2,6 @@
 
 Use this procedure to install, authenticate, configure, and verify `classeviva-mcp` on the user's machine.
 
-> 1.8.0 will be on PyPI shortly. Until `uvx classeviva-mcp@latest --version` prints 1.8.0, run every command below as `uvx --from https://github.com/cyhaolabs/classeviva-mcp/archive/refs/heads/main.zip classeviva-mcp …`.
-
 ## Hard rules
 
 1. **Never ask the user for their ClasseViva username, password, or Classroom `.ics` URL in chat.**
