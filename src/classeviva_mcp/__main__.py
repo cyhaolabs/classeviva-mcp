@@ -1453,17 +1453,27 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _prepare_output() -> None:
+    """Write UTF-8 to pipes and never crash on a legacy console.
+
+    On Windows a redirected stream uses the ANSI code page, so programs reading the
+    CLI (agents above all) would receive broken accents and invalid JSON.
+    An explicit PYTHONIOENCODING still wins.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream.isatty() or os.environ.get("PYTHONIOENCODING"):
+                stream.reconfigure(errors="replace")  # type: ignore[union-attr]
+            else:
+                stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+        except (AttributeError, ValueError):
+            pass
+
+
 def main(argv: list[str] | None = None) -> None:
+    _prepare_output()
     parser = build_parser()
     args = parser.parse_args(argv)
-
-    if args.command not in (None, "serve") or (args.command is None and sys.stdin.isatty()):
-        # Windows consoles/pipes may use a legacy code page: never crash on output.
-        for stream in (sys.stdout, sys.stderr):
-            try:
-                stream.reconfigure(errors="replace")  # type: ignore[union-attr]
-            except (AttributeError, ValueError):
-                pass
 
     cli_tools = {
         "today", "agenda", "homework", "lessons", "grades",

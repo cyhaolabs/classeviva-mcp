@@ -34,6 +34,8 @@ progetto adotta [Semantic Versioning](https://semver.org/lang/it/).
 ### Changed
 
 - Nuova icona del pacchetto: uno zaino con la spina.
+- Su Windows, quando un altro programma legge i comandi, testo e JSON escono in UTF-8: prima gli
+  accenti arrivavano rotti.
 - Da questa versione, se mancano le credenziali richieste, `homework`, `materials` e
   `announcements` terminano con codice `1`. Nella 1.7.0 in questi casi restituivano `0`.
 - Errori MCP senza login: tutti i tool che leggono dati restituiscono un messaggio leggibile

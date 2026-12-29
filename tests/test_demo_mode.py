@@ -230,3 +230,14 @@ async def test_demo_labels_resources_errors_and_cli_data(
         assert "demo_mode" in str(list(resources)), endpoint
     assert await cli._cmd_cli_tool(cli.build_parser().parse_args(["grades"])) == 0
     assert json.loads(capsys.readouterr().out)["demo_mode"] is True
+
+
+@pytest.mark.parametrize("args", [["demo"], ["demo", "--json"], ["--help"]], ids=["text", "json", "help"])
+def test_piped_output_is_utf8(args: list[str]) -> None:
+    """Agents read the CLI through a pipe, where Windows would use a legacy code page."""
+    env = {k: v for k, v in os.environ.items() if k not in {"PYTHONUTF8", "PYTHONIOENCODING"}}
+    run = subprocess.run([sys.executable, "-m", "classeviva_mcp", *args], capture_output=True, env=env, timeout=60)
+    assert run.returncode == 0
+    text = run.stdout.decode("utf-8")
+    assert "\ufffd" not in text
+    assert any(ord(char) > 127 for char in text)
