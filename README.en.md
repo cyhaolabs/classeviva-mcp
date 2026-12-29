@@ -22,7 +22,7 @@ Prints a fictional school day for class 5BI (today's lessons, tomorrow's homewor
 
 1. Download the `.mcpb` bundle from the [latest release](https://github.com/cyhaolabs/classeviva-mcp/releases/latest).
 2. Open **Claude Desktop → Settings → Extensions** and drag the file into the window.
-3. Click **Install** and enter your ClasseViva username (or email) and password: Claude stores them encrypted in your OS keyring.
+3. Click **Install** and enter your ClasseViva username (or email) and password. Claude Desktop manages the extension’s credentials separately from those saved by the `login` command.
 
 If Claude Desktop cannot open the `.mcpb` file, update the app or use the command below.
 
@@ -32,7 +32,7 @@ If Claude Desktop cannot open the `.mcpb` file, update the app or use the comman
 uvx classeviva-mcp setup
 ```
 
-Handles login securely, finds installed AI clients, previews every change before writing, creates dated backups, and verifies that the server responds.
+The command guides you through login, finds AI clients, previews changes and checks that the server responds. It backs up existing files before editing them directly. When it runs a client’s own command, that client decides whether to make a backup.
 
 If ClasseViva is missing after you restart Claude Desktop, open **Settings → Developer → Edit Config** and check that the file matches the path shown by `setup`.
 
@@ -68,10 +68,10 @@ After clicking a button, sign in once in your terminal with `uvx classeviva-mcp 
 
 ## Your data
 
-- **Where the password lives:** only in your OS keyring (Windows Credential Manager, macOS Keychain, Linux Secret Service; Windows also supports user-bound DPAPI encryption). It never enters your AI chat.
-- **What the AI sees:** only the results of the questions you ask (grades, homework, lessons, notices). There is no central server: the tool runs locally and talks only to Spaggiari (and Google, if you connect Classroom).
-- **The only remote change on the register:** opening an unread notice marks it as read on Spaggiari — and **only after your explicit confirmation**. Everything else is read-only: it cannot justify absences, submit homework, or send messages.
-- **How to remove what the program saves:** close your AI client and run `classeviva-mcp wipe` (or `classeviva-mcp logout --purge`) to delete keyring entries, sessions, and the program's local data directory. External environment variables, client configuration files, and past AI chats remain outside the program's control. Details in [PRIVACY.md](PRIVACY.md).
+- **Password.** The `login` command uses the OS keyring or, on Windows, an encrypted file tied to your user account. If neither is available, `--allow-insecure-plaintext` allows the password to be saved in plain text. Avoid this option and never enter your password in chat.
+- **Data access.** Your AI client can read more data than you asked for and send it to its provider. For example, it may read every grade in a subject to answer a question about one test. The connector runs on your computer and contacts Spaggiari and, if you connect Classroom, Google. We run no central server.
+- **Notices.** Opening an unread notice marks it as read on Spaggiari. Your assistant must ask for your permission first. The connector receives the assistant’s instruction and cannot check your reply in chat. By default, if it cannot tell whether you’ve read a notice, it leaves it unopened. It cannot excuse absences, submit homework or send messages.
+- **Removing data.** Close your AI client and run `classeviva-mcp wipe` to remove the credentials and data saved by the program. The `logout --purge` command also clears saved credentials, sessions and managed local data. Remove the extension’s credentials separately in Claude Desktop settings. Environment variables, client configuration files and past chats remain. See [PRIVACY.md](PRIVACY.md).
 
 ## If you are an AI agent
 
@@ -143,7 +143,7 @@ Personal mode registers **22 tools**, **6 prompts**, and **8 resources** (plus t
 | Daily study | `get_homework`, `get_agenda`, `get_lessons` | `get_homework` merges ClasseViva and Classroom with partial-coverage warnings. |
 | Grades & attendance | `get_grades`, `calculate_grade_target`, `get_absences`, `get_notes` | Weighted averages, target grade math, unjustified count, disciplinary notes (excluded from `get_snapshot`). |
 | Materials & Classroom | `list_didactics`, `search_materials`, `get_classroom_announcements`, `read_didactics_item`, `download_didactics_item`, `prepare_attachment` | Paginated search, text extraction without saving, temporary single-use attachment handoff (including PDF page PNG). |
-| Notices & school | `list_notices`, `read_notice_pdf`, `get_calendar`, `get_documents`, `get_schoolbooks` | `read_notice_pdf` defaults to `allow_mark_as_read=False` and fails closed when read status is unknown. |
+| Notices & school | `list_notices`, `read_notice_pdf`, `get_calendar`, `get_documents`, `get_schoolbooks` | With the default `allow_mark_as_read=False`, the connector leaves notices unopened if it cannot determine their read status. |
 
 **MCP prompts:** `setup`, `daily_brief`, `recovery_plan`, `notices_brief`, `recap-settimanale`, `piano-recupero-materie`.
 
@@ -195,9 +195,9 @@ If your school Workspace blocks external OAuth apps, use `classeviva-mcp set-cla
 <details>
 <summary>Security under the hood</summary>
 
-- **Credentials:** OS keyring or Windows DPAPI fallback in [src/classeviva_mcp/credentials.py](src/classeviva_mcp/credentials.py); verified against Spaggiari before saving.
+- **Default login storage.** OS keyring or Windows DPAPI fallback in [src/classeviva_mcp/credentials.py](src/classeviva_mcp/credentials.py). The login command checks credentials with Spaggiari before saving them.
 - **Local browser login (`--browser`):** `127.0.0.1` only, random port, one-time path secret, 5-minute expiry, 5-attempt cap, strict `Host`/`Origin`/CSRF checks, body size limit, strict CSP, zero request logging in [src/classeviva_mcp/browser_login.py](src/classeviva_mcp/browser_login.py).
-- **Network & SSRF:** host allowlists (`*.spaggiari.eu`, Google Classroom), OS proxy and TLS trust store (`truststore`), streamed size caps, fail-closed notice read checks in [src/classeviva_mcp/client.py](src/classeviva_mcp/client.py) and [src/classeviva_mcp/classroom_auth.py](src/classeviva_mcp/classroom_auth.py).
+- **Network & SSRF:** host allowlists (`*.spaggiari.eu`, Google Classroom), OS proxy and TLS trust store (`truststore`), streamed size caps, notice read status checks in [src/classeviva_mcp/client.py](src/classeviva_mcp/client.py) and [src/classeviva_mcp/classroom_auth.py](src/classeviva_mcp/classroom_auth.py).
 
 Full docs: [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md).
 

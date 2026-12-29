@@ -198,7 +198,7 @@ def _credential_backend_label(backend: str) -> tuple[str, str]:
         )
     if backend == "dpapi":
         return ("Archivio cifrato Windows (DPAPI)", "Protezione legata al tuo account utente")
-    return ("File locale (fallback)", "Attivato esplicitamente con --allow-insecure-plaintext")
+    return ("File locale in chiaro", "Attivato esplicitamente con --allow-insecure-plaintext")
 
 
 def _has_control_chars(value: str) -> bool:

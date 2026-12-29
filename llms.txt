@@ -1,6 +1,6 @@
 # ClasseViva MCP
 
-> Independent local MCP server and CLI for Spaggiari ClasseViva (Italian school register) and Google Classroom. MIT-licensed, single-account, zero telemetry. Read-only for school workflows, with one explicit exception: opening an unread notice marks it as read on Spaggiari only when `allow_mark_as_read=True` is passed after user confirmation.
+> Independent local MCP server and CLI for Spaggiari ClasseViva (Italian school register) and Google Classroom. MIT-licensed, single-account, zero telemetry. Read-only for school workflows, with one explicit exception: opening an unread notice marks it as read on Spaggiari when the client passes `allow_mark_as_read=True`. The assistant must ask for confirmation first.
 
 ## Install & Setup
 
@@ -23,9 +23,9 @@
 
 ## Security & Boundaries
 
-- Credentials stay in the OS keyring (or Windows DPAPI fallback) and are never returned to the AI model. Never ask for passwords in chat.
+- By default, login uses the OS keyring or Windows DPAPI. Avoid `--allow-insecure-plaintext`, which can save passwords in plain text. Claude Desktop manages extension credentials separately. Never ask for passwords in chat.
 - Unauthenticated MCP tool calls return readable errors with the exact login command and a reminder not to paste passwords in chat.
-- `read_notice_pdf` and `prepare_attachment` never mark an unread notice as read unless `allow_mark_as_read=True` is explicitly passed after user confirmation (this is the sole remote state change on Spaggiari).
+- Ask before passing `allow_mark_as_read=True` to `read_notice_pdf` or `prepare_attachment`. The server cannot verify chat consent. By default it leaves notices unopened if the read status is unknown.
 - Google Classroom integration is strictly read-only (`courses.readonly`, `coursework.me.readonly`, `courseworkmaterials.readonly`, `announcements.readonly`) and never downloads Google Drive files.
 - `classeviva-mcp` never justifies absences, submits homework, or sends messages.
 

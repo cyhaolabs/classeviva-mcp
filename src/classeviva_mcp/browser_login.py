@@ -77,7 +77,7 @@ def _render_page(
     if done:
         body = (
             "<h1>Collegamento riuscito</h1>"
-            "<p>Le credenziali sono state verificate e salvate in modo sicuro sul tuo computer "
+            "<p>Le credenziali sono state verificate e salvate sul tuo computer "
             f"(<b>{html.escape(backend_label)}</b>).</p>"
             "<p>Puoi chiudere questa scheda e tornare al terminale o al tuo assistente AI.</p>"
         )

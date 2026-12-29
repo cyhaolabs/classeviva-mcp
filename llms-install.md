@@ -83,5 +83,7 @@ uvx classeviva-mcp serve --demo
 ## Removing configuration or credentials
 
 - Remove from MCP clients only: `uvx classeviva-mcp setup --remove --yes --json`
+  Client commands handle their own backups and may create none.
   Report each `changes[].backup_path` when present. It points to the file as it was immediately before removal. Restoring the exact pre-installation file requires the backup made during installation, if available.
+- Claude Desktop manages extension credentials separately. Remove them in the extension settings.
 - Remove credentials and program data directory: `uvx classeviva-mcp wipe --yes` (note: external env vars and client config files are not removed by `wipe`).

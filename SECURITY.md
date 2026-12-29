@@ -102,13 +102,13 @@ server therefore exposes `allow_mark_as_read` (**default `False`**) and reports
 `notice_marked_as_read` / `notice_was_unread`. With the default on an unread
 notice, only metadata is returned and the remote state is not changed; pass
 `allow_mark_as_read=True` only after the user has been informed and has agreed.
-The built-in `setup` and `notices_brief` prompts ask for confirmation first.
+The assistant must ask for confirmation first. The server sees the flag and cannot verify consent in chat.
 `list_notices` never calls the read endpoint.
 
 The read state is verified against a **fresh** noticeboard listing (never from
 the cache). If the listing fails or the notice is not in it, the read state is
-unknown and the server **fails closed**: metadata only, no read receipt, no
-attachment download. `notice_read_state_known` reports which case occurred.
+unknown. With the default `allow_mark_as_read=False`, the server returns only
+metadata and leaves the notice unopened. `notice_read_state_known` reports which case occurred.
 
 ### Resource limits
 

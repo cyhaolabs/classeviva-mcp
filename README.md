@@ -22,7 +22,7 @@ Mostra una giornata finta della classe 5BI con lezioni di oggi, compiti di doman
 
 1. Scarica il file `.mcpb` dall'[ultima release](https://github.com/cyhaolabs/classeviva-mcp/releases/latest).
 2. Apri **Claude Desktop → Impostazioni → Estensioni** e trascina il file nella finestra.
-3. Clicca **Installa** e inserisci codice utente (o email) e password ClasseViva: Claude li salva cifrati nel portachiavi del tuo computer.
+3. Clicca **Installa** e inserisci codice utente (o email) e password ClasseViva. Claude Desktop gestisce le credenziali dell’estensione separatamente da quelle salvate con il comando `login`.
 
 Se Claude Desktop non apre il file `.mcpb`, aggiorna l’app oppure usa il comando qui sotto.
 
@@ -32,7 +32,7 @@ Se Claude Desktop non apre il file `.mcpb`, aggiorna l’app oppure usa il coman
 uvx classeviva-mcp setup
 ```
 
-Fa il login in sicurezza, trova i client AI sul tuo computer, mostra prima che cosa sta per scrivere, crea una copia di riserva dei file esistenti e controlla che il server risponda.
+Ti guida nell’accesso, trova i client AI, mostra le modifiche e controlla che il server risponda. Prima di modificare direttamente un file esistente, `setup` ne salva una copia. Quando usa il comando del client, è quel programma a decidere se creare una copia.
 
 Se dopo il riavvio di Claude Desktop non vedi ClasseViva, apri **Impostazioni → Sviluppatore → Modifica configurazione** e controlla che il file sia quello indicato da `setup`.
 
@@ -68,10 +68,10 @@ Dopo il pulsante, fai il login una sola volta nel terminale con `uvx classeviva-
 
 ## I tuoi dati
 
-- **Dove sta la password:** solo nel portachiavi del tuo computer (Gestione Credenziali su Windows, Portachiavi su macOS, Secret Service su Linux; su Windows c'è anche un archivio cifrato DPAPI legato al tuo utente). Non passa mai dalla chat.
-- **Che cosa vede l'AI:** solo i dati delle domande che le fai (voti, compiti, lezioni, circolari). Non esiste alcun server centrale nostro: il programma gira sul tuo PC e contatta solo Spaggiari (e Google, se colleghi Classroom).
-- **L'unica cosa che cambia sul registro:** aprire una circolare non ancora letta la segna come letta su Spaggiari — succede **solo dopo un tuo «sì» esplicito**. Tutto il resto è in sola lettura: non giustifica assenze, non consegna compiti, non invia messaggi.
-- **Come cancellare quello che salva il programma:** chiudi il client AI ed esegui `classeviva-mcp wipe` (oppure `classeviva-mcp logout --purge`) per rimuovere credenziali nel portachiavi, sessioni e cartella dati gestite dal programma. Restano fuori dal programma eventuali variabili d'ambiente, i file di configurazione dei client AI e le chat già inviate. Dettagli in [PRIVACY.md](PRIVACY.md).
+- **Password.** Il comando `login` usa il portachiavi del computer o, su Windows, un file cifrato legato al tuo utente. Se manca un archivio sicuro, l’opzione `--allow-insecure-plaintext` permette di salvare la password in chiaro. Evitala e non scrivere mai la password in chat.
+- **Dati accessibili.** Il client AI può leggere più dati di quelli che hai chiesto e inviarli al suo fornitore. Per esempio, per rispondere su un voto può leggere tutti i voti della materia. Il connettore gira sul tuo PC e contatta Spaggiari e, se colleghi Classroom, Google. Non gestiamo un server centrale.
+- **Circolari.** Aprire una circolare nuova la segna come letta sul registro. Spetta all’assistente chiederti prima il «sì». Il programma riceve la scelta dall’assistente e non può verificare la tua risposta in chat. Con le impostazioni predefinite, se non sa se la circolare è già letta, non la apre. Il programma non giustifica assenze, non consegna compiti e non invia messaggi.
+- **Cancellazione.** Chiudi il client AI ed esegui `classeviva-mcp wipe` per cancellare le credenziali e i dati salvati dal programma. Anche `logout --purge` rimuove le credenziali, le sessioni e i dati locali gestiti. Per rimuovere le credenziali dell’estensione usa le impostazioni di Claude Desktop. Restano le variabili d’ambiente, i file dei client e le chat già inviate. Vedi [PRIVACY.md](PRIVACY.md).
 
 ## Se sei un agente
 
@@ -143,7 +143,7 @@ In modalità personale sono registrati **22 strumenti**, **6 prompt** e **8 riso
 | Studio quotidiano | `get_homework`, `get_agenda`, `get_lessons` | `get_homework` unisce Agenda ClasseViva e Google Classroom con avvisi in caso di copertura parziale. |
 | Valutazioni e presenze | `get_grades`, `calculate_grade_target`, `get_absences`, `get_notes` | Media ponderata, voto necessario, assenze/ritardi da giustificare (`unjustified_count`) e note disciplinari (escluse da `get_snapshot`). |
 | Materiali e Classroom | `list_didactics`, `search_materials`, `get_classroom_announcements`, `read_didactics_item`, `download_didactics_item`, `prepare_attachment` | Risultati paginati; estrazione testo senza salvare file; allegati temporanei (anche singola pagina PDF come PNG). |
-| Bacheca e scuola | `list_notices`, `read_notice_pdf`, `get_calendar`, `get_documents`, `get_schoolbooks` | `read_notice_pdf` lascia `allow_mark_as_read=False` di default e fallisce chiuso se lo stato di lettura è ignoto. |
+| Bacheca e scuola | `list_notices`, `read_notice_pdf`, `get_calendar`, `get_documents`, `get_schoolbooks` | Con `allow_mark_as_read=False` (predefinito), se il programma non sa se la circolare è già letta, non la apre. |
 
 **Prompt MCP:** `setup`, `daily_brief`, `recovery_plan`, `notices_brief`, `recap-settimanale`, `piano-recupero-materie`.
 
@@ -197,9 +197,9 @@ Se l'amministratore scolastico blocca le app OAuth esterne, usa `classeviva-mcp 
 <details>
 <summary>Sicurezza sotto il cofano</summary>
 
-- **Credenziali:** portachiavi del sistema operativo o fallback cifrato Windows DPAPI in [src/classeviva_mcp/credentials.py](src/classeviva_mcp/credentials.py). Verifica contro Spaggiari prima del salvataggio.
+- **Salvataggio delle credenziali.** Il comando `login` verifica la password con Spaggiari prima di salvarla. Di norma usa il portachiavi del sistema o la cifratura di Windows (DPAPI). Vedi [credentials.py](src/classeviva_mcp/credentials.py).
 - **Login browser locale (`--browser`):** ascolto solo su `127.0.0.1` con porta casuale, segreto monouso nel percorso, scadenza a 5 minuti, limite 5 tentativi, controlli `Host`/`Origin`/CSRF, limite dimensione corpo, CSP stretta e zero log delle richieste in [src/classeviva_mcp/browser_login.py](src/classeviva_mcp/browser_login.py).
-- **Rete e SSRF:** allowlist host per iCal e allegati (`*.spaggiari.eu`), rispetto di proxy e certificati TLS di sistema (`truststore`), limiti di download in streaming e stato circolari fail-closed in [src/classeviva_mcp/client.py](src/classeviva_mcp/client.py) e [src/classeviva_mcp/classroom_auth.py](src/classeviva_mcp/classroom_auth.py).
+- **Rete e SSRF:** allowlist host per iCal e allegati (`*.spaggiari.eu`), rispetto di proxy e certificati TLS di sistema (`truststore`), limiti di download in streaming e verifica dello stato di lettura delle circolari in [src/classeviva_mcp/client.py](src/classeviva_mcp/client.py) e [src/classeviva_mcp/classroom_auth.py](src/classeviva_mcp/classroom_auth.py).
 
 Documentazione completa: [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md).
 

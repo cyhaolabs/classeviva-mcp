@@ -3,13 +3,13 @@
 `classeviva-mcp` è un connettore locale open source. **Non gestisce un server
 centrale e non invia dati ai maintainer.** Si collega a Spaggiari e,
 se configurato, a Google. I risultati vanno al client MCP scelto dall'utente,
-che può inoltrarli a un provider AI o, se configurato, a un ponte esterno.
+che può leggere più dati di quelli chiesti e inoltrarli a un provider AI o a un ponte esterno.
 
 ## Quali dati tratta
 
 | Dato | Dove viene conservato | Finalità |
 | ---- | --------------------- | -------- |
-| Email / codice utente e password ClasseViva | Keyring di sistema o fallback cifrato DPAPI | Autenticazione a Spaggiari |
+| Email / codice utente e password ClasseViva | Di norma portachiavi di sistema o file cifrato con DPAPI su Windows | Autenticazione a Spaggiari |
 | Token di sessione Spaggiari, identificativi e generazione della sessione | RAM; `session_cache.json` solo con DPAPI o fallback legacy esplicito, mai per l'accesso da ambiente | Evitare login ripetuti |
 | URL segreto `.ics` di Google Classroom | Keyring/fallback cifrato | Lettura compiti Classroom |
 | Grant OAuth Google (opzionale) | Refresh token e configurazione necessaria in Keyring o DPAPI; access token solo in RAM | Lettura API Classroom |
@@ -18,6 +18,11 @@ che può inoltrarli a un provider AI o, se configurato, a un ponte esterno.
 | Allegati esportati nella cache | Cartelle locali `attachments/` e `didactics/` | Copie salvate su richiesta |
 | Allegato in consegna | Risorsa MCP temporanea in RAM per un client autenticato | Consegna nativa tramite un ponte supportato |
 | Voti, assenze, lezioni, agenda | Non persistiti: letti dall'API e restituiti all'agente | Risposta alle richieste |
+
+Se manca un archivio sicuro, `--allow-insecure-plaintext` permette di salvare
+la password in chiaro. Chi può leggere il file può vedere la password.
+Claude Desktop gestisce a parte le credenziali dell’estensione `.mcpb`.
+Per rimuoverle usa le impostazioni dell’estensione. Il comando `wipe` non le cancella.
 
 Il token OAuth Google può essere fornito anche tramite la variabile d'ambiente
 `GOOGLE_ACCESS_TOKEN`: in quel caso il programma lo legge a runtime e **non lo
