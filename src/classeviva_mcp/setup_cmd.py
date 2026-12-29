@@ -111,9 +111,14 @@ def _backup_file(path: Path, now: datetime | None = None) -> Path:
 
 def _atomic_write_text(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    newline = "\n"
+    if path.exists():
+        with path.open("rb") as original:
+            if original.readline().endswith(b"\r\n"):
+                newline = "\r\n"
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+        with os.fdopen(fd, "w", encoding="utf-8", newline=newline) as handle:
             if path.exists():
                 _copy_windows_permissions(path, Path(tmp_name))
             handle.write(content)

@@ -329,3 +329,17 @@ def test_setup_preserves_dacl(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     assert result.status == "configured" and result.backup_path
     assert descriptor(Path(result.backup_path)) == before
     assert descriptor(cfg) == before
+
+
+def test_preserves_crlf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    spec = get_client_spec("cursor")
+    cfg = spec.config_path(env=env)
+    assert cfg is not None
+    cfg.parent.mkdir(parents=True)
+    original = b'{\r\n  "theme": "dark",\r\n  "mcpServers": {}\r\n}\r\n'
+    cfg.write_bytes(original)
+    apply_client_change(spec, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert b"\r\n" in cfg.read_bytes()
+    apply_client_change(spec, "uvx", ["classeviva-mcp"], remove=True, env=env, which=lambda _: None)
+    assert cfg.read_bytes() == original
