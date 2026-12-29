@@ -160,6 +160,13 @@ def _dump_simple_toml(data: dict[str, Any]) -> str:
     return "\n".join(lines).strip() + "\n"
 
 
+def _unique_json_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("Duplicate JSON keys")
+    return obj
+
+
 def _edit_json_config(
     spec: ClientSpec,
     path: Path,
@@ -209,7 +216,7 @@ def _edit_json_config(
             )
         if raw_text.strip():
             try:
-                parsed = json.loads(raw_text)
+                parsed = json.loads(raw_text, object_pairs_hook=_unique_json_object)
             except ValueError:
                 return ClientChange(
                     client=spec.id,

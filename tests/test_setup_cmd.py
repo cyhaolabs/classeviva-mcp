@@ -287,3 +287,17 @@ def test_read_only_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> No
     assert result.status == "manual_required"
     assert not list(cfg.parent.glob("*.bak-*"))
     assert cfg.read_bytes() == b"{}"
+
+
+def test_duplicate_json_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    spec = get_client_spec("cursor")
+    cfg = spec.config_path(env=env)
+    assert cfg is not None
+    cfg.parent.mkdir(parents=True)
+    original = b'{"other":{"key":"before","key":"after"}}'
+    cfg.write_bytes(original)
+    result = apply_client_change(spec, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert result.status == "manual_required"
+    assert cfg.read_bytes() == original
+    assert not list(cfg.parent.glob("*.bak-*"))
