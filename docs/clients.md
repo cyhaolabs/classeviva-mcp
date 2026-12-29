@@ -17,7 +17,7 @@ Su una rete scolastica il server usa automaticamente il proxy di sistema e verif
 ## I 13 client supportati
 
 ### Claude Desktop (`claude-desktop`)
-Il modo più veloce è installare il file `.mcpb` dall'ultima GitHub Release (Impostazioni → Estensioni → trascina il file): Claude Desktop gestisce `uv` e salva utente e password cifrati nel portachiavi del sistema. Se preferisci la configurazione manuale (JSON, chiave `mcpServers`), il file è `%APPDATA%\Claude\claude_desktop_config.json` su Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` su macOS e `~/.config/Claude/claude_desktop_config.json` su Linux.
+Il modo più veloce è installare il file `.mcpb` dall'ultima GitHub Release (Impostazioni → Estensioni → trascina il file): Claude Desktop gestisce `uv` e salva utente e password cifrati nel portachiavi del sistema. Se il file non si apre, aggiorna Claude Desktop oppure esegui `uvx classeviva-mcp setup --client claude-desktop`. Se preferisci la configurazione manuale (JSON, chiave `mcpServers`), il file è `%APPDATA%\Claude\claude_desktop_config.json` su Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` su macOS e `~/.config/Claude/claude_desktop_config.json` su Linux.
 
 Su Windows, se esiste già `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\Roaming\Claude\claude_desktop_config.json`, `setup` usa quel file. [Windows legge prima la copia privata del pacchetto](https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes) per le app con virtualizzazione di AppData. Se dopo il riavvio non vedi ClasseViva, apri **Impostazioni → Sviluppatore → Modifica configurazione** e confronta il percorso con quello stampato da `setup`.
 

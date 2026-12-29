@@ -21,7 +21,6 @@
   ],
   "keywords": ["classeviva", "spaggiari", "scuola", "google-classroom", "education"],
   "compatibility": {
-    "claude_desktop": ">=1.0.0",
     "platforms": ["win32", "darwin", "linux"],
     "runtimes": {
       "python": ">=3.11"

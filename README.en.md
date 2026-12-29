@@ -24,6 +24,8 @@ Prints a fictional school day for class 5BI (today's lessons, tomorrow's homewor
 2. Open **Claude Desktop → Settings → Extensions** and drag the file into the window.
 3. Click **Install** and enter your ClasseViva username (or email) and password: Claude stores them encrypted in your OS keyring.
 
+If Claude Desktop cannot open the `.mcpb` file, update the app or use the command below.
+
 ### One command (all clients)
 
 ```bash

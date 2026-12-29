@@ -24,6 +24,8 @@ Mostra una giornata finta della classe 5BI con lezioni di oggi, compiti di doman
 2. Apri **Claude Desktop → Impostazioni → Estensioni** e trascina il file nella finestra.
 3. Clicca **Installa** e inserisci codice utente (o email) e password ClasseViva: Claude li salva cifrati nel portachiavi del tuo computer.
 
+Se Claude Desktop non apre il file `.mcpb`, aggiorna l’app oppure usa il comando qui sotto.
+
 ### Con un comando (tutti i client)
 
 ```bash
