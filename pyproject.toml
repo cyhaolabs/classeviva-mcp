@@ -4,14 +4,28 @@ build-backend = "hatchling.build"
 
 [project]
 name = "classeviva-mcp"
-version = "1.7.0"
+version = "1.8.0"
 description = "Server MCP e CLI locale per Spaggiari ClasseViva e Google Classroom"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE", "NOTICE.md"]
 requires-python = ">=3.11"
 authors = [{ name = "classeviva-mcp contributors" }]
-keywords = ["mcp", "cli", "classeviva", "spaggiari", "scuola", "google-classroom", "model-context-protocol", "registro-elettronico"]
+keywords = [
+    "mcp",
+    "cli",
+    "classeviva",
+    "spaggiari",
+    "scuola",
+    "google-classroom",
+    "model-context-protocol",
+    "registro-elettronico",
+    "claude",
+    "cursor",
+    "vscode",
+    "codex",
+    "ai-assistant",
+]
 classifiers = [
     "Development Status :: 5 - Production/Stable",
     "Environment :: Console",
@@ -22,6 +36,7 @@ classifiers = [
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Education",
 ]
 dependencies = [
@@ -53,7 +68,8 @@ classeviva-mcp = "classeviva_mcp.__main__:main"
 classeviva = "classeviva_mcp.__main__:main"
 
 [project.urls]
-Homepage = "https://github.com/cyhaolabs/classeviva-mcp"
+Homepage = "https://cyhao.dev/classeviva-mcp"
+Documentation = "https://github.com/cyhaolabs/classeviva-mcp#readme"
 Repository = "https://github.com/cyhaolabs/classeviva-mcp"
 Issues = "https://github.com/cyhaolabs/classeviva-mcp/issues"
 Changelog = "https://github.com/cyhaolabs/classeviva-mcp/blob/main/CHANGELOG.md"
@@ -66,8 +82,10 @@ packages = ["src/classeviva_mcp"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/src/classeviva_mcp", "/tests", "/docs", "/pyproject.toml", "/uv.lock",
+    "/src/classeviva_mcp", "/tests", "/docs", "/assets", "/pyproject.toml", "/uv.lock",
+    "/server.json", "/manifest.json", "/glama.json", "/.mcpbignore",
     "/README.md", "/CHANGELOG.md", "/PRIVACY.md", "/SECURITY.md", "/LICENSE", "/NOTICE.md",
+    "/llms.txt",
 ]
 
 [tool.pytest.ini_options]

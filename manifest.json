@@ -1,0 +1,58 @@
+{
+  "manifest_version": "0.4",
+  "name": "classeviva-mcp",
+  "display_name": "ClasseViva MCP",
+  "version": "1.8.0",
+  "description": "Connettore locale per Spaggiari ClasseViva e Google Classroom (progetto indipendente).",
+  "author": {
+    "name": "CyHao",
+    "url": "https://cyhao.dev"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cyhaolabs/classeviva-mcp"
+  },
+  "homepage": "https://cyhao.dev/classeviva-mcp",
+  "documentation": "https://github.com/cyhaolabs/classeviva-mcp#readme",
+  "license": "MIT",
+  "icon": "assets/icon.png",
+  "privacy_policies": [
+    "https://github.com/cyhaolabs/classeviva-mcp/blob/main/PRIVACY.md"
+  ],
+  "keywords": ["classeviva", "spaggiari", "scuola", "google-classroom", "education"],
+  "compatibility": {
+    "claude_desktop": ">=1.0.0",
+    "platforms": ["win32", "darwin", "linux"],
+    "runtimes": {
+      "python": ">=3.11"
+    }
+  },
+  "server": {
+    "type": "uv",
+    "entry_point": "src/classeviva_mcp/__main__.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "classeviva-mcp"],
+      "env": {
+        "CLASSEVIVA_USER": "${user_config.classeviva_user}",
+        "CLASSEVIVA_PASSWORD": "${user_config.classeviva_password}"
+      }
+    }
+  },
+  "user_config": {
+    "classeviva_user": {
+      "type": "string",
+      "title": "Codice utente o email ClasseViva",
+      "description": "Le tue credenziali personali Spaggiari ClasseViva (es. S12345678C o email), salvate nel portachiavi del sistema.",
+      "sensitive": true,
+      "required": true
+    },
+    "classeviva_password": {
+      "type": "string",
+      "title": "Password ClasseViva",
+      "description": "Salvata cifrata nel portachiavi del sistema operativo da Claude Desktop.",
+      "sensitive": true,
+      "required": true
+    }
+  }
+}

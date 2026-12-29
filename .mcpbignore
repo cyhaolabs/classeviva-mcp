@@ -1,0 +1,17 @@
+.venv/
+.git/
+.github/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+tests/
+docs/
+__pycache__/
+*.pyc
+*.pyo
+*.mcpb
+*.mcpb.sha256
+server/lib/
+server/venv/

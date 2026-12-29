@@ -1,3 +1,5 @@
+<!-- mcp-name: io.github.cyhaolabs/classeviva-mcp -->
+
 # ClasseViva MCP
 
 Connettore locale open source (**server MCP + CLI**) per consultare **Spaggiari ClasseViva** e **Google Classroom** dal tuo client AI o direttamente da terminale. Funziona sul tuo computer, con un solo account per fonte.

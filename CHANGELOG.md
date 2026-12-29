@@ -4,6 +4,44 @@ Tutte le modifiche rilevanti sono documentate in questo file.
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/) e il
 progetto adotta [Semantic Versioning](https://semver.org/lang/it/).
 
+## [1.8.0] - 2026-12-29
+
+### Added
+
+- **`classeviva-mcp setup`**: configurazione guidata e ripetibile senza danni che verifica il
+  login, rileva i client MCP installati, mostra l'anteprima prima di scrivere, usa i comandi
+  ufficiali dei client quando presenti oppure aggiorna i file con backup datato e scrittura
+  atomica (senza toccare file con commenti o non validi), verifica il server via `stdio` e
+  supporta flag per agenti (`--client`, `--yes`, `--dry-run`, `--json`, `--no-login`, `--remove`).
+- **`classeviva-mcp login --browser`**: login locale monouso su `127.0.0.1` con porta casuale,
+  segreto nel percorso, scadenza a 5 minuti, limite 5 tentativi, controlli `Host`/`Origin`/CSRF,
+  limite dimensione corpo, CSP stretta e zero log delle richieste; usato automaticamente da
+  `setup` in ambienti non interattivi.
+- **Modalità prova senza account**: `classeviva-mcp demo` (giornata scolastica finta leggibile
+  in italiano per la classe 5BI) e `classeviva-mcp serve --demo` / `CLASSEVIVA_DEMO=1` (tutti i
+  22 tool MCP funzionanti offline tramite `MockTransport`, senza rete né portachiavi).
+- **`config --client` completo per 13 client**: `claude-desktop`, `claude-code`, `codex`,
+  `cursor`, `vscode`, `windsurf`, `gemini-cli`, `antigravity`, `opencode` (formato v2
+  `mcp.servers` con nota v1), `lmstudio`, `zed`, `goose` e `generic`, con percorso sul sistema
+  corrente e nome corretto del formato (JSON, TOML, YAML, comando).
+- **`doctor --json`** e oscuramento automatico della cartella personale con `~`.
+- **Pacchetti e registri**: `server.json` per il registro ufficiale MCP
+  (`io.github.cyhaolabs/classeviva-mcp`), `manifest.json` + `.mcpbignore` + icona originale per
+  il bundle `.mcpb` di Claude Desktop (`uv`, utente e password protetti), `glama.json` e
+  workflow GitHub di rilascio con build `.mcpb` + SHA-256 e pubblicazione OIDC sul registro MCP
+  dopo PyPI.
+
+### Changed
+
+- Errori MCP senza login: tutti i tool che leggono dati restituiscono un messaggio leggibile
+  con cosa manca, il comando esatto (adattato a `uvx` se avviato con `uvx`) e l'avviso di non
+  scrivere la password in chat, invece del generico `Error executing tool`.
+- Avvio senza argomenti in terminale interattivo: mostra due righe di guida verso `setup` ed
+  esce subito (in pipe/stdio non interattivo e con `serve` avvia il server come prima).
+- `--help` riorganizzato con i tre passi per partire in cima e i comandi raggruppati.
+- Metadati `pyproject.toml`: homepage `https://cyhao.dev/classeviva-mcp`, parole chiave e
+  supporto Python 3.14.
+
 ## [1.7.0] - 2026-12-15
 
 ### Added
