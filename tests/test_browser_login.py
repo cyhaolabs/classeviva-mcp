@@ -98,7 +98,7 @@ def test_browser_login_binds_loopback_random_port_and_security_headers(
         assert "form-action 'self'" in csp
         assert "frame-ancestors 'none'" in csp
         assert "no-store" in headers["cache-control"]
-        assert headers["referrer-policy"] == "no-referrer"
+        assert headers["referrer-policy"] == "same-origin"
         assert headers["x-frame-options"] == "DENY"
         assert headers["x-content-type-options"] == "nosniff"
 

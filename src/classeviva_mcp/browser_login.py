@@ -28,7 +28,7 @@ SECURITY_HEADERS: dict[str, str] = {
     ),
     "Cache-Control": "no-store, max-age=0",
     "Pragma": "no-cache",
-    "Referrer-Policy": "no-referrer",
+    "Referrer-Policy": "same-origin",
     "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
 }
