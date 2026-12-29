@@ -1304,7 +1304,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Rimuovi anche contesto, cache di file e configurazione remota gestita",
     )
 
-    wipe = sub.add_parser("wipe", help="Cancella OGNI traccia locale e voce Keyring (ideale per PC pubblici)")
+    wipe = sub.add_parser(
+        "wipe",
+        help="Rimuove credenziali, Keyring e cartella dati del programma (restano variabili d'ambiente e file esterni)",
+    )
     wipe.add_argument("--yes", "-y", action="store_true", help="Non chiedere conferma")
     wipe.add_argument("--remove-downloads", action="store_true", help="Elimina anche i file client_secret*.json dai Download")
 

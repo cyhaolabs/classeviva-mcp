@@ -84,8 +84,8 @@ packages = ["src/classeviva_mcp"]
 include = [
     "/src/classeviva_mcp", "/tests", "/docs", "/assets", "/pyproject.toml", "/uv.lock",
     "/server.json", "/manifest.json", "/glama.json", "/.mcpbignore",
-    "/README.md", "/CHANGELOG.md", "/PRIVACY.md", "/SECURITY.md", "/LICENSE", "/NOTICE.md",
-    "/llms.txt",
+    "/README.md", "/README.en.md", "/CHANGELOG.md", "/PRIVACY.md", "/SECURITY.md", "/LICENSE", "/NOTICE.md",
+    "/llms.txt", "/llms-install.md",
 ]
 
 [tool.pytest.ini_options]

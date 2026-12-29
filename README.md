@@ -1,132 +1,212 @@
 <!-- mcp-name: io.github.cyhaolabs/classeviva-mcp -->
 
-# ClasseViva MCP
+# Chiedi alla tua AI che compiti hai domani.
 
-Connettore locale open source (**server MCP + CLI**) per consultare **Spaggiari ClasseViva** e **Google Classroom** dal tuo client AI o direttamente da terminale. Funziona sul tuo computer, con un solo account per fonte.
+Collega il registro ClasseViva a Claude, Codex, Cursor, VS Code, Gemini e altri: gira sul tuo computer, è gratis ed è un progetto indipendente (non è di Spaggiari).
 
-*Independent local MCP server and CLI for Italy's Spaggiari ClasseViva school register and Google Classroom.*
+*Also available in [English](README.en.md).*
 
-## Cosa fa (e cosa non fa)
+![Esempio reale di classeviva-mcp demo](assets/demo-output.png)
 
-- **Spaggiari ClasseViva:** orario e materie, compiti, agenda, lezioni svolte, voti con calcolo obiettivo (`calculate_grade_target`), assenze/ritardi, circolari, materiali in Didattica, calendario festività/ponti, note disciplinari, pagelle e libri di testo.
-- **Google Classroom (opzionale):** corsi attivi, compiti e scadenze, materiali pubblicati (con link originali Google Drive) e annunci testuali dello Stream. Se la scuola blocca OAuth, puoi usare il solo feed `.ics` per le scadenze.
-- **Limiti espliciti:**
-  - **Sola lettura sul registro:** non giustifica assenze, non consegna compiti, non invia messaggi né modifica dati remoti (l'unica azione con effetto lato Spaggiari è segnare come letta una circolare non ancora aperta, e solo dopo conferma esplicita).
-  - **Niente download da Google Drive:** di Classroom legge testi, date e link originali senza accedere a Google Drive.
-  - **Un account per fonte:** pensato per uso personale locale, non come servizio multi-utente su Internet pubblico.
-  - Non è affiliato né approvato da Spaggiari o Google.
-
-## Installazione rapida
-
-Con [uv](https://docs.astral.sh/uv/getting-started/installation/) installato:
+## Provalo subito, senza account
 
 ```bash
-uv tool install classeviva-mcp
-classeviva-mcp login
+uvx classeviva-mcp demo
 ```
 
-Esegui `login` nel terminale, non in chat: verifica la password su Spaggiari prima di salvarla nel portachiavi di sistema e stampa il blocco JSON pronto (senza credenziali). Puoi poi generare la configurazione per il tuo client preferito:
+Mostra una giornata finta della classe 5BI con lezioni di oggi, compiti di domani e voto necessario in Matematica. Non usa la rete e non tocca il portachiavi.
+
+## Installalo
+
+### Claude Desktop, senza terminale
+
+1. Scarica il file `.mcpb` dall'[ultima release](https://github.com/cyhaolabs/classeviva-mcp/releases/latest).
+2. Apri **Claude Desktop → Impostazioni → Estensioni** e trascina il file nella finestra.
+3. Clicca **Installa** e inserisci codice utente (o email) e password ClasseViva: Claude li salva cifrati nel portachiavi del tuo computer.
+
+### Con un comando (tutti i client)
 
 ```bash
-classeviva-mcp config --client opencode   # oppure: generic, vscode, codex, claude-code
+uvx classeviva-mcp setup
 ```
 
-Incorpora il blocco stampato nella configurazione del client e riavvialo. Per VS Code, Codex, Claude Code, Claude Desktop e accesso remoto da telefono vedi la [guida ai client](docs/clients.md). `classeviva-mcp doctor` diagnostica problemi di login, proxy scolastici o certificati TLS.
+Fa il login in sicurezza, trova i client AI sul tuo computer, mostra prima che cosa sta per scrivere, crea una copia di riserva dei file esistenti e controlla che il server risponda.
 
-## Due modi per usarlo
+Se non hai ancora `uv`, installalo con una riga:
 
-### 1. Da client AI (MCP)
+- **Windows (PowerShell):** `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
+- **macOS / Linux:** `curl -LsSf https://astral.sh/uv/install.sh | sh`
 
-- **«Che compiti e verifiche ho domani?»** — interroga solo l'intervallo richiesto unendo ClasseViva e Classroom; se una fonte non risponde, lo segnala.
-- **«Trova la dispensa sulle reti.»** — restituisce i primi 5 risultati paginati con fonte e data, così puoi leggere il testo estratto o salvare il file.
-- **«Mostrami solo la pagina 2 della circolare.»** — prepara il singolo foglio come PNG; se la circolare non è mai stata aperta, chiede prima conferma perché aprirla la segna come letta su ClasseViva.
+### Fallo fare al tuo agente
 
-### 2. Da terminale (CLI)
+Copia e incolla questo messaggio nella chat del tuo assistente AI:
 
-Il pacchetto installa sia `classeviva-mcp` sia l'alias breve `classeviva`. I comandi stampano JSON compatto pensato per script, terminale o agenti:
+> Installa e configura `classeviva-mcp` usando `uvx classeviva-mcp setup --yes`. Non chiedermi mai la password in chat: se manca il login avvia `uvx classeviva-mcp login --browser` così inserisco le credenziali nella pagina locale sul mio computer.
 
-```bash
-classeviva-mcp today --compact          # data, materie e lezioni di oggi / prossimo giorno
-classeviva-mcp homework --days 7        # compiti e verifiche ClasseViva + Classroom
-classeviva-mcp grades --subject Matematica
-classeviva-mcp announcements --limit 5  # annunci testuali dallo Stream di Classroom
-classeviva-mcp wipe                     # cancella ogni credenziale e cache su PC condivisi
-```
+### Pulsanti rapidi
 
-## Google Classroom (opzionale)
+[![Installa in VS Code](https://img.shields.io/badge/VS%20Code-Installa%20MCP-007ACC?logo=visualstudiocode&logoColor=white)](https://vscode.dev/redirect/mcp/install?name=classeviva&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22uvx%22%2C%22args%22%3A%5B%22classeviva-mcp%22%5D%7D)
+[![Installa in Cursor](https://img.shields.io/badge/Cursor-Installa%20MCP-111111?logo=cursor&logoColor=white)](https://cyhao.dev/classeviva-mcp#cursor)
+[![Installa in LM Studio](https://img.shields.io/badge/LM%20Studio-Installa%20MCP-4B32C3)](https://lmstudio.ai/install-mcp?name=classeviva&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJjbGFzc2V2aXZhLW1jcCJdfQ%3D%3D)
 
-Se hai un account Google con accesso a Classroom, puoi collegarlo con OAuth in sola lettura:
+Dopo il pulsante, fai il login una sola volta nel terminale con `uvx classeviva-mcp login` (oppure `uvx classeviva-mcp login --browser`). Per la configurazione manuale di tutti i 13 client vedi [docs/clients.md](docs/clients.md).
 
-```bash
-classeviva-mcp classroom setup                # apre Google Cloud Console con i passi guidati
-classeviva-mcp classroom login --shred-file   # cerca client_secret*.json in Download e lo elimina dopo il login
-```
+## Che cosa puoi chiedere
 
-Gli scope richiesti sono solo di lettura su corsi, compiti, materiali e annunci Stream. Se l'istituto blocca le app OAuth esterne, usa `classeviva-mcp set-classroom-url` per le scadenze via `.ics`. Tutti i dettagli in [guida Classroom](docs/classroom.md).
+| Domanda | Che cosa torna |
+| --- | --- |
+| «Che compiti e verifiche ho domani?» | L'elenco ordinato di compiti e verifiche da ClasseViva e Google Classroom, con segnalazione se una fonte non risponde. |
+| «Che voto mi serve in Matematica per arrivare al 6?» | La media ponderata attuale e il voto esatto necessario nella prossima verifica (o in due verifiche). |
+| «Che cosa ha spiegato il prof prima dell'ultima verifica?» | Gli argomenti delle lezioni svolte in classe nelle settimane precedenti. |
+| «Ci sono circolari nuove per la 5BI?» | Le circolari della bacheca distinte tra nuove, già viste dall'AI e già lette sul registro. |
+| «Leggi solo la parte della 5BI nella circolare dell'orario.» | Estrae solo le pagine o colonne della tua classe da PDF ed Excel, oppure prepara una singola pagina come immagine. |
+| «Quando è il prossimo ponte o giorno di vacanza?» | Le prossime festività e i ponti dal calendario scolastico ufficiale. |
 
-## Dettagli interni (tool, CLI e sicurezza)
+## I tuoi dati
+
+- **Dove sta la password:** solo nel portachiavi del tuo computer (Gestione Credenziali su Windows, Portachiavi su macOS, Secret Service su Linux; su Windows c'è anche un archivio cifrato DPAPI legato al tuo utente). Non passa mai dalla chat.
+- **Che cosa vede l'AI:** solo i dati delle domande che le fai (voti, compiti, lezioni, circolari). Non esiste alcun server centrale nostro: il programma gira sul tuo PC e contatta solo Spaggiari (e Google, se colleghi Classroom).
+- **L'unica cosa che cambia sul registro:** aprire una circolare non ancora letta la segna come letta su Spaggiari — succede **solo dopo un tuo «sì» esplicito**. Tutto il resto è in sola lettura: non giustifica assenze, non consegna compiti, non invia messaggi.
+- **Come cancellare quello che salva il programma:** chiudi il client AI ed esegui `classeviva-mcp wipe` (oppure `classeviva-mcp logout --purge`) per rimuovere credenziali nel portachiavi, sessioni e cartella dati gestite dal programma. Restano fuori dal programma eventuali variabili d'ambiente, i file di configurazione dei client AI e le chat già inviate. Dettagli in [PRIVACY.md](PRIVACY.md).
+
+## Se sei un agente
+
+Segui questi passi esatti per installare e verificare `classeviva-mcp` senza mai chiedere credenziali in chat (vedi anche [llms-install.md](llms-install.md) e [llms.txt](llms.txt)):
+
+1. **Controlla i client installati senza modificare file:**
+   ```bash
+   uvx classeviva-mcp setup --dry-run --json
+   ```
+   Uscita attesa: JSON con `detected_clients`, `login.required` (`true`/`false`), `changes` e `next_step`.
+
+2. **Se `login.required` è `true`, apri il login locale nel browser dell'utente:**
+   ```bash
+   uvx classeviva-mcp login --browser --json
+   ```
+   Apre una pagina monouso su `127.0.0.1` (scade dopo 5 minuti). L'uscita su stdout è solo `{"ok": true, "status": "connected"}` oppure `{"ok": false, "status": "..."}`.
+
+3. **Collega i client rilevati (o uno specifico) e verifica l'avvio MCP:**
+   ```bash
+   uvx classeviva-mcp setup --yes --no-login --json
+   # Oppure per client specifici:
+   uvx classeviva-mcp setup --client cursor --client claude-desktop --yes --no-login --json
+   ```
+   Uscita attesa: JSON con `"ok": true`, `"server_check": {"ran": true, "ok": true, "tools_count": 22}` e `"next_step"`. Se un file ha commenti JSONC/TOML/YAML, `setup` non lo modifica e restituisce `"status": "manual_required"` con `path` e `snippet`.
+
+4. **Verifica la connessione a Spaggiari senza esporre dati personali:**
+   ```bash
+   uvx classeviva-mcp doctor --json
+   ```
+   Uscita attesa: JSON con `"ok": true`, `"spaggiari": {"login_ok": true, "subjects_ok": true}` e percorsi oscurati con `~`.
+
+5. **Per collaudi senza account (zero rete, zero portachiavi):**
+   ```bash
+   uvx classeviva-mcp serve --demo
+   ```
+
+**Che cosa NON fare:**
+- **Non chiedere mai** email, codice utente, password ClasseViva o link `.ics` di Classroom in chat.
+- **Non scrivere** password o token nei file di configurazione dei client MCP.
+- **Non passare** `allow_mark_as_read=True` a `read_notice_pdf` o `prepare_attachment` senza consenso esplicito dell'utente.
+- **Non modificare a mano** file con commenti se `setup` segnala `manual_required`: mostra `path` e `snippet` all'utente.
+
+## Domande frequenti
+
+**Devo saper programmare?**
+No. Con Claude Desktop ti basta scaricare e aprire il file `.mcpb`. Con gli altri client basta incollare un solo comando (`uvx classeviva-mcp setup`).
+
+**Funziona se entro su ClasseViva solo con Google o SPID?**
+L'API di ClasseViva richiede una password ClasseViva. Dal portale web di ClasseViva puoi impostarne una dedicata, poi fare il login con quella.
+
+**Posso provarlo prima di mettere le mie credenziali?**
+Sì: `uvx classeviva-mcp demo` nel terminale, oppure `uvx classeviva-mcp serve --demo` (o `CLASSEVIVA_DEMO=1`) per provare tutti i 22 strumenti con dati finti della classe 5BI.
+
+**Posso usarlo su un PC scolastico o condiviso?**
+Meglio evitarlo su account Windows/Linux condivisi (il portachiavi protegge dagli altri utenti del sistema, non da chi usa lo stesso account). Se devi farlo, esegui `classeviva-mcp wipe --yes` prima di uscire. Vedi [SECURITY.md](SECURITY.md#computer-pubblici-o-condivisi).
+
+---
+
+## Dettagli tecnici
 
 <details>
-<summary>Tutti i 22 tool MCP e i 6 prompt pronti</summary>
+<summary>Tutti i 22 strumenti MCP e i 6 prompt pronti</summary>
 
-In modalità personale sono registrati **22 tool**, **6 prompt** e **8 risorse** (più risorse temporanee per gli allegati). Con `CLASSEVIVA_READ_ONLY_MODE=true` restano attivi solo `get_today_context`, `list_notices`, `read_notice_pdf` e il prompt `notices_brief`.
+In modalità personale sono registrati **22 strumenti**, **6 prompt** e **8 risorse** (più risorse temporanee per gli allegati). Con `CLASSEVIVA_READ_ONLY_MODE=true` restano attivi solo `get_today_context`, `list_notices`, `read_notice_pdf` e il prompt `notices_brief`.
 
-| Categoria | Tool MCP | Note |
-| --------- | -------- | ---- |
-| Contesto e orario | `get_today_context`, `update_student_context`, `save_class_timetable`, `get_snapshot` | `get_today_context` restituisce data/ora `Europe/Rome`, materie, lezioni di oggi e del prossimo giorno scolastico senza caricare l'intero orario se non richiesto. |
-| Studio quotidiano | `get_homework`, `get_agenda`, `get_lessons` | `get_homework` unisce Agenda ClasseViva e Google Classroom con segnalazione di copertura parziale. |
-| Valutazioni e presenze | `get_grades`, `calculate_grade_target`, `get_absences`, `get_notes` | Calcolo media ponderata, voto necessario nella prossima verifica, assenze/ritardi da giustificare e note disciplinari. |
-| Materiali e Classroom | `list_didactics`, `search_materials`, `get_classroom_announcements`, `read_didactics_item`, `download_didactics_item`, `prepare_attachment` | Risultati paginati; `read_didactics_item` estrae testo senza salvare file; `prepare_attachment` espone una risorsa MCP temporanea (anche singola pagina PDF come PNG). |
-| Bacheca e scuola | `list_notices`, `read_notice_pdf`, `get_calendar`, `get_documents`, `get_schoolbooks` | `read_notice_pdf` richiede `allow_mark_as_read=True` esplicito se la circolare non è mai stata aperta. |
+| Categoria | Strumenti MCP | Note |
+| --- | --- | --- |
+| Contesto e orario | `get_today_context`, `update_student_context`, `save_class_timetable`, `get_snapshot` | Data/ora `Europe/Rome`, materie, lezioni di oggi e del prossimo giorno scolastico; orario completo su richiesta (`include_timetable=True`). |
+| Studio quotidiano | `get_homework`, `get_agenda`, `get_lessons` | `get_homework` unisce Agenda ClasseViva e Google Classroom con avvisi in caso di copertura parziale. |
+| Valutazioni e presenze | `get_grades`, `calculate_grade_target`, `get_absences`, `get_notes` | Media ponderata, voto necessario, assenze/ritardi da giustificare (`unjustified_count`) e note disciplinari (escluse da `get_snapshot`). |
+| Materiali e Classroom | `list_didactics`, `search_materials`, `get_classroom_announcements`, `read_didactics_item`, `download_didactics_item`, `prepare_attachment` | Risultati paginati; estrazione testo senza salvare file; allegati temporanei (anche singola pagina PDF come PNG). |
+| Bacheca e scuola | `list_notices`, `read_notice_pdf`, `get_calendar`, `get_documents`, `get_schoolbooks` | `read_notice_pdf` lascia `allow_mark_as_read=False` di default e fallisce chiuso se lo stato di lettura è ignoto. |
 
-**Prompt MCP integrati:** `setup`, `daily_brief`, `recovery_plan`, `notices_brief`, `recap-settimanale`, `piano-recupero-materie`.
+**Prompt MCP:** `setup`, `daily_brief`, `recovery_plan`, `notices_brief`, `recap-settimanale`, `piano-recupero-materie`.
 
-Codice sorgente dei tool: [src/classeviva_mcp/server.py](src/classeviva_mcp/server.py).
+Codice sorgente: [src/classeviva_mcp/server.py](src/classeviva_mcp/server.py).
 
 </details>
 
 <details>
-<summary>Tutti i comandi CLI disponibili</summary>
+<summary>Tutti i comandi da terminale</summary>
+
+Il pacchetto installa sia `classeviva-mcp` sia l'alias breve `classeviva`.
 
 | Gruppo | Comandi | Descrizione |
-| ------ | ------- | ----------- |
-| Account e diagnostica | `login`, `config`, `doctor`, `logout [--purge]`, `wipe [--remove-downloads]` | Gestione credenziali nel portachiavi OS, generazione config client, controllo rete/proxy e pulizia completa. |
-| Google Classroom | `classroom setup`, `classroom login`, `classroom logout`, `set-classroom-url` | Configurazione guidata OAuth PKCE in sola lettura, revoca grant Google o feed `.ics`. |
-| Consultazione (`--compact`) | `today`, `agenda`, `homework`, `lessons`, `grades`, `absences`, `notices`, `materials`, `announcements`, `snapshot` | Output JSON diretto sul terminale con filtri (`--subject`, `--days`, `--query`, `--limit`, `--unread`). |
-| Server MCP | `serve`, `remote-setup`, `remote-revoke` | Trasporto `stdio` locale (default) o `streamable-http` dietro tunnel HTTPS con OAuth 2.1 + passphrase o bearer token. |
+| --- | --- | --- |
+| Avvio e configurazione | `setup`, `demo`, `login [--browser]`, `config --client <nome>`, `doctor [--json]`, `logout [--purge]`, `wipe` | Setup completo e ripetibile, prova offline, login sicuro da terminale o browser locale, config per 13 client, diagnostica e pulizia. |
+| Dati (JSON / `--compact`) | `today`, `agenda`, `homework`, `lessons`, `grades`, `absences`, `notices`, `materials`, `announcements`, `snapshot` | Lettura diretta da terminale o script con filtri (`--subject`, `--days`, `--query`, `--limit`, `--unread`). |
+| Google Classroom | `classroom setup`, `classroom login`, `classroom logout`, `set-classroom-url` | OAuth PKCE in sola lettura oppure feed `.ics` privato. |
+| Server e accesso remoto | `serve [--demo]`, `remote-setup`, `remote-revoke` | Trasporto `stdio` locale (default) o `streamable-http` con OAuth 2.1 o token bearer. |
 
-Implementazione CLI: [src/classeviva_mcp/__main__.py](src/classeviva_mcp/__main__.py).
+Implementazione: [src/classeviva_mcp/__main__.py](src/classeviva_mcp/__main__.py).
 
 </details>
 
 <details>
-<summary>Come funziona sotto il cofano: credenziali, rete e privacy</summary>
+<summary>Google Classroom (opzionale)</summary>
 
-- **Archiviazione credenziali:** password ClasseViva e refresh grant Google vivono nel portachiavi del sistema operativo (Windows Credential Manager, macOS Keychain, Linux Secret Service) o nel fallback Windows cifrato con DPAPI. Nessuna credenziale viene passata nei messaggi del modello AI.
-- **OAuth Google sicuro:** Authorization Code con PKCE S256, `state` monouso e callback effimero solo su `127.0.0.1` in [src/classeviva_mcp/classroom_auth.py](src/classeviva_mcp/classroom_auth.py).
-- **Rete e limiti SSRF:** validazione degli host consentiti per iCal e allegati Spaggiari (`*.spaggiari.eu`), rispetto dei proxy scolastici e del trust store TLS di sistema (`truststore`), nessuna telemetria né server centrale.
-- **Anti-bloat e controllo letture:** paginazione sui listati lunghi, limiti di dimensione sugli scaricamenti (20 MB per allegato, 5 MB iCal) e fail-closed sulle circolari non viste in [src/classeviva_mcp/credentials.py](src/classeviva_mcp/credentials.py) e [src/classeviva_mcp/spaggiari.py](src/classeviva_mcp/spaggiari.py).
+Puoi aggiungere Google Classroom in sola lettura (corsi, compiti, materiali con link Drive e annunci dello Stream):
+
+```bash
+classeviva-mcp classroom setup
+classeviva-mcp classroom login --shred-file
+```
+
+Se l'amministratore scolastico blocca le app OAuth esterne, usa `classeviva-mcp set-classroom-url` per leggere almeno le scadenze via `.ics`. Guida completa in [docs/classroom.md](docs/classroom.md).
+
+</details>
+
+<details>
+<summary>Client supportati, telefono e Discord</summary>
+
+- **13 client desktop/CLI:** Claude Desktop, Claude Code, Codex, Cursor, VS Code, Windsurf, Gemini CLI, Antigravity, opencode, LM Studio, Zed, Goose e configurazione generica (`mcpServers`). Percorsi esatti e note di compatibilità in [docs/clients.md](docs/clients.md).
+- **Telefono (Claude mobile / ChatGPT):** accesso remoto self-hosted via `streamable-http` + OAuth 2.1 dietro un tunnel HTTPS (Tailscale Funnel o Cloudflare Tunnel). Istruzioni in [docs/clients.md](docs/clients.md#accesso-remoto-da-app-compatibili).
+- **Discord:** il pacchetto non include un bot; vedi il [contratto per il ponte](docs/clients.md#discord) per inviare allegati solo nella DM del proprietario.
+
+</details>
+
+<details>
+<summary>Sicurezza sotto il cofano</summary>
+
+- **Credenziali:** portachiavi del sistema operativo o fallback cifrato Windows DPAPI in [src/classeviva_mcp/credentials.py](src/classeviva_mcp/credentials.py). Verifica contro Spaggiari prima del salvataggio.
+- **Login browser locale (`--browser`):** ascolto solo su `127.0.0.1` con porta casuale, segreto monouso nel percorso, scadenza a 5 minuti, limite 5 tentativi, controlli `Host`/`Origin`/CSRF, limite dimensione corpo, CSP stretta e zero log delle richieste in [src/classeviva_mcp/browser_login.py](src/classeviva_mcp/browser_login.py).
+- **Rete e SSRF:** allowlist host per iCal e allegati (`*.spaggiari.eu`), rispetto di proxy e certificati TLS di sistema (`truststore`), limiti di download in streaming e stato circolari fail-closed in [src/classeviva_mcp/client.py](src/classeviva_mcp/client.py) e [src/classeviva_mcp/classroom_auth.py](src/classeviva_mcp/classroom_auth.py).
 
 Documentazione completa: [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md).
 
 </details>
 
-## File e Discord
-
-Il MCP distingue tra lettura del testo (`read_didactics_item`), salvataggio sul PC (`download_didactics_item`) e preparazione di un allegato temporaneo (`prepare_attachment`). Per Discord serve un ponte esterno che legga la risorsa MCP e carichi il file come allegato nativo **solo nella DM del proprietario**: il pacchetto non include un bot né invia messaggi. Vedi [contratto per il ponte](docs/clients.md#discord).
-
-## Privacy, logout e PC condivisi
-
-- Le credenziali restano nel portachiavi OS o nel fallback Windows DPAPI; i risultati dei tool passano al client AI scelto dall'utente.
-- Chiudi server e ponti prima di scollegarti. `classeviva-mcp logout` scollega i servizi conservando i dati locali; `logout --purge` rimuove anche cache, orario e configurazione remota.
-- **`classeviva-mcp wipe`** elimina in un colpo solo tutte le voci nel Keyring e l'intera cartella locale dei dati (con `--remove-downloads` cancella anche i `client_secret*.json` dai Download): utile se lo usi da un PC scolastico.
-- Prima di cambiare account esegui `logout --purge`. Dettagli in [Privacy](PRIVACY.md) e [Sicurezza](SECURITY.md).
-
-## Sviluppo
+<details>
+<summary>Sviluppo</summary>
 
 ```bash
 uv sync --extra dev
 uv run pytest -q
+uv run ruff check src tests
+uv run mypy src
 ```
 
-[Changelog](CHANGELOG.md) · [Contribuire](CONTRIBUTING.md) · [Licenza MIT](LICENSE) · [Crediti e avvisi](NOTICE.md) · [llms.txt](llms.txt)
+[Changelog](CHANGELOG.md) · [Contribuire](CONTRIBUTING.md) · [Licenza MIT](LICENSE) · [Crediti e avvisi](NOTICE.md) · [llms.txt](llms.txt) · [llms-install.md](llms-install.md)
+
+</details>

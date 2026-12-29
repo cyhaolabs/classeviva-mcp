@@ -53,8 +53,14 @@ progetto non ha finalità di profilazione, marketing o pubblicità.
   gestite; conserva impostazioni locali, cache file e passphrase remota.
 - `classeviva-mcp logout --purge` rimuove anche contesto, cache `attachments/`
   e `didactics/`, e configurazione remota gestita. Non richiede privilegi
-  amministrativi. Conserva le copie esportate altrove; non tocca i file di
-  configurazione esterni, le chat o i messaggi Discord.
+  amministrativi. Conserva le copie esportate altrove; non tocca variabili
+  d'ambiente, file di configurazione esterni dei client AI, chat o messaggi
+  Discord.
+- `classeviva-mcp wipe` rimuove tutte le voci nel Keyring e l'intera cartella
+  dati locale gestita dal programma (con `--remove-downloads` elimina anche i
+  `client_secret*.json` dai Download). Anche `wipe` non rimuove variabili
+  d'ambiente, file di configurazione dei client AI (usa `setup --remove`), copie
+  esportate altrove o cronologia delle chat.
 - Entrambi i logout Google tentano la revoca lato Google e segnalano se
   non è confermata. I file tecnici di generazione del login non contengono
   identità, credenziali o dati scolastici.
@@ -91,5 +97,5 @@ la loro informativa.
 
 ## Modifiche
 
-Questa informativa descrive il comportamento da 1.6.0. Le modifiche sono
+Questa informativa descrive il comportamento da 1.8.0. Le modifiche sono
 registrate in [CHANGELOG.md](CHANGELOG.md).

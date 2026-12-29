@@ -57,7 +57,7 @@ fornire un singolo file scaricato da te al client.
 
 ```bash
 classeviva-mcp classroom logout                  # scollega solo Classroom
-classeviva-mcp wipe --yes --remove-downloads     # cancella OGNI dato, Keyring e JSON Download
+classeviva-mcp wipe --yes --remove-downloads     # rimuove credenziali, Keyring, cartella dati e JSON Download
 ```
 
 Rimuove il collegamento Google gestito, prova a revocare il grant, e rimuove
