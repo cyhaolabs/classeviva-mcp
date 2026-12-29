@@ -343,3 +343,17 @@ def test_preserves_crlf(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None
     assert b"\r\n" in cfg.read_bytes()
     apply_client_change(spec, "uvx", ["classeviva-mcp"], remove=True, env=env, which=lambda _: None)
     assert cfg.read_bytes() == original
+
+
+def test_duplicate_yaml_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    spec = get_client_spec("goose")
+    cfg = spec.config_path(env=env)
+    assert cfg is not None
+    cfg.parent.mkdir(parents=True)
+    original = b"other:\n  key: first\n  key: second\n"
+    cfg.write_bytes(original)
+    result = apply_client_change(spec, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert result.status == "manual_required"
+    assert cfg.read_bytes() == original
+    assert not list(cfg.parent.glob("*.bak-*"))

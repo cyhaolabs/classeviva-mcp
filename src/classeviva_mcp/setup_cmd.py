@@ -616,7 +616,14 @@ def _edit_yaml_config(
         try:
             import yaml  # type: ignore[import-untyped]
 
-            parsed = yaml.safe_load(raw_text) if raw_text.strip() else {}
+            class UniqueKeyLoader(yaml.SafeLoader):
+                def construct_mapping(self, node: Any, deep: bool = False) -> dict[Any, Any]:
+                    mapping = super().construct_mapping(node, deep=deep)
+                    if len(mapping) != len(node.value):
+                        raise ValueError("Duplicate YAML keys")
+                    return mapping
+
+            parsed = yaml.load(raw_text, Loader=UniqueKeyLoader) if raw_text.strip() else {}
         except Exception:
             return ClientChange(
                 client=spec.id,
