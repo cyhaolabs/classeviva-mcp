@@ -219,12 +219,15 @@ def _env_overrides_active() -> bool:
 
 async def _cmd_login(args: argparse.Namespace) -> int:
     store = CredentialStore(allow_insecure_plaintext=args.allow_insecure_plaintext)
+    if getattr(args, "browser", False):
+        return await _cmd_login_browser(args, store)
     if not sys.stdin.isatty():
+        cmd = _cli_cmd()
         print(
             "Errore: `login` va eseguito in un terminale interattivo (PowerShell, Terminale),\n"
             "non dalla chat o dagli strumenti dell'agente AI: la password non deve passare\n"
-            "dalla conversazione. In alternativa imposta CLASSEVIVA_USER e CLASSEVIVA_PASSWORD\n"
-            "nell'ambiente del client MCP.",
+            f"dalla conversazione. Se sei un agente usa `{cmd} login --browser` così la persona\n"
+            "inserisce le credenziali in una pagina locale del proprio computer.",
             file=sys.stderr,
         )
         return 1
@@ -622,14 +625,53 @@ async def _cmd_setup(args: argparse.Namespace) -> int:
     return 0 if all_ok else 1
 
 
+async def _cmd_login_browser(args: argparse.Namespace, store: CredentialStore) -> int:
+    from classeviva_mcp.browser_login import run_browser_login
+
+    as_json = bool(getattr(args, "json", False))
+    try:
+        backend = store.probe_storage()
+    except RuntimeError:
+        if as_json:
+            print(json.dumps({"ok": False, "status": "storage_error"}, ensure_ascii=False))
+        else:
+            print("non riuscito (archivio credenziali non disponibile)")
+        return 1
+
+    backend_label, _ = _credential_backend_label(backend)
+
+    def _announce(url: str) -> None:
+        print(
+            f"Apri nel browser su questo computer per il login locale (scade in 5 minuti): {url}",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    outcome = await run_browser_login(
+        store,
+        backend_label=backend_label,
+        keep_local_data=bool(getattr(args, "keep_local_data", False)),
+        open_browser=not bool(getattr(args, "no_open", False)),
+        on_ready=_announce,
+    )
+    if as_json:
+        print(json.dumps({"ok": outcome.ok, "status": outcome.status}, ensure_ascii=False))
+    else:
+        print("collegato" if outcome.ok else "non riuscito")
+    return 0 if outcome.ok else 1
+
+
 async def _setup_non_interactive_login(args: argparse.Namespace) -> int:
     """Hook invoked by `setup` when stdin is non-interactive and credentials are missing."""
-    print(
-        "Errore: login richiesto in ambiente non interattivo. "
-        f"Esegui `{_cli_cmd()} login` nel terminale oppure aggiungi `--no-login`.",
-        file=sys.stderr,
+    store = CredentialStore(allow_insecure_plaintext=args.allow_insecure_plaintext)
+    login_ns = argparse.Namespace(
+        allow_insecure_plaintext=args.allow_insecure_plaintext,
+        keep_local_data=False,
+        no_open=False,
+        json=bool(getattr(args, "json", False)),
+        browser=True,
     )
-    return 1
+    return await _cmd_login_browser(login_ns, store)
 
 
 def _cmd_config(args: argparse.Namespace) -> int:
@@ -1185,7 +1227,22 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     login = sub.add_parser(
-        "login", help="Salva le credenziali nel Keyring di sistema e stampa il JSON MCP pronto"
+        "login", help="Salva le credenziali nel Keyring di sistema (terminale o --browser locale)"
+    )
+    login.add_argument(
+        "--browser",
+        action="store_true",
+        help="Apre una pagina locale monouso su 127.0.0.1 per fare il login senza passare dalla chat",
+    )
+    login.add_argument(
+        "--no-open",
+        action="store_true",
+        help="Con --browser stampa solo l'URL locale senza aprire il browser automaticamente",
+    )
+    login.add_argument(
+        "--json",
+        action="store_true",
+        help="Con --browser stampa l'esito in JSON minimale (collegato / non riuscito)",
     )
     login.add_argument(
         "--allow-insecure-plaintext",
