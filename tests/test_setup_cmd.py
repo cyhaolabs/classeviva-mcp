@@ -1,0 +1,240 @@
+"""Point 4 tests: idempotent `classeviva-mcp setup` for humans and AI agents."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from classeviva_mcp import __main__ as cli
+from classeviva_mcp.clients import get_client_spec
+from classeviva_mcp.setup_cmd import apply_client_change, verify_mcp_stdio_server
+
+
+def _isolated_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    home = tmp_path / "home"
+    appdata = tmp_path / "appdata"
+    localappdata = tmp_path / "localappdata"
+    xdg = tmp_path / "xdg"
+    for d in (home, appdata, localappdata, xdg):
+        d.mkdir(parents=True, exist_ok=True)
+    env = {
+        "HOME": str(home),
+        "USERPROFILE": str(home),
+        "APPDATA": str(appdata),
+        "LOCALAPPDATA": str(localappdata),
+        "XDG_CONFIG_HOME": str(xdg),
+        "PYTHON_KEYRING_BACKEND": "keyring.backends.null.Keyring",
+    }
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    return env
+
+
+def test_setup_preserves_existing_servers_and_creates_dated_backup(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    spec = get_client_spec("claude-desktop")
+    cfg = spec.config_path(env=env)
+    assert cfg is not None
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    original = {
+        "theme": "dark",
+        "mcpServers": {
+            "other-server": {"command": "npx", "args": ["-y", "other-mcp"]},
+        },
+    }
+    cfg.write_text(json.dumps(original, indent=2), encoding="utf-8")
+
+    # Dry-run leaves file untouched and creates no backup.
+    dry = apply_client_change(spec, "uvx", ["classeviva-mcp"], dry_run=True, env=env, which=lambda _: None)
+    assert dry.status == "would_configure"
+    assert json.loads(cfg.read_text(encoding="utf-8")) == original
+    assert not list(cfg.parent.glob("*.bak-*"))
+
+    # Real run writes classeviva, preserves other-server + theme, and makes a dated backup.
+    res = apply_client_change(spec, "uvx", ["classeviva-mcp"], dry_run=False, env=env, which=lambda _: None)
+    assert res.status == "configured"
+    assert res.backup_path is not None
+    backup = Path(res.backup_path)
+    assert backup.exists()
+    assert ".bak-" in backup.name
+    assert json.loads(backup.read_text(encoding="utf-8")) == original
+
+    updated = json.loads(cfg.read_text(encoding="utf-8"))
+    assert updated["theme"] == "dark"
+    assert updated["mcpServers"]["other-server"] == original["mcpServers"]["other-server"]
+    assert updated["mcpServers"]["classeviva"] == {"command": "uvx", "args": ["classeviva-mcp"]}
+
+    # Idempotent second run does nothing harmful.
+    again = apply_client_change(spec, "uvx", ["classeviva-mcp"], dry_run=False, env=env, which=lambda _: None)
+    assert again.status == "already_configured"
+
+    # Remove deletes only classeviva and keeps other-server intact.
+    removed = apply_client_change(spec, "uvx", ["classeviva-mcp"], remove=True, env=env, which=lambda _: None)
+    assert removed.status == "removed"
+    after_remove = json.loads(cfg.read_text(encoding="utf-8"))
+    assert "classeviva" not in after_remove["mcpServers"]
+    assert after_remove["mcpServers"]["other-server"] == original["mcpServers"]["other-server"]
+
+
+def test_setup_never_touches_jsonc_with_comments_or_invalid_json(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    spec = get_client_spec("opencode")
+    cfg = spec.config_path(env=env)
+    assert cfg is not None
+    cfg.parent.mkdir(parents=True, exist_ok=True)
+    commented = '// user comment\n{\n  "mcp": {\n    "servers": {}\n  }\n}\n'
+    cfg.write_text(commented, encoding="utf-8")
+
+    res = apply_client_change(spec, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert res.status == "manual_required"
+    assert res.snippet is not None and '"servers"' in res.snippet
+    assert res.path == str(cfg)
+    assert cfg.read_text(encoding="utf-8") == commented
+    assert not list(cfg.parent.glob("*.bak-*"))
+
+    # Broken JSON is also left untouched.
+    broken = "{ not valid json"
+    cfg.write_text(broken, encoding="utf-8")
+    res_broken = apply_client_change(spec, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert res_broken.status == "manual_required"
+    assert cfg.read_text(encoding="utf-8") == broken
+
+
+def test_setup_toml_and_yaml_preserve_other_entries_and_respect_comments(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+
+    # Codex TOML (without official codex CLI on PATH -> file fallback)
+    codex = get_client_spec("codex")
+    toml_path = codex.config_path(env=env)
+    assert toml_path is not None
+    toml_path.parent.mkdir(parents=True, exist_ok=True)
+    toml_path.write_text('model = "gpt-5"\n\n[mcp_servers.other]\ncommand = "npx"\nargs = ["-y", "x"]\n', encoding="utf-8")
+
+    res_toml = apply_client_change(codex, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert res_toml.status == "configured"
+    parsed_toml = tomllib.loads(toml_path.read_text(encoding="utf-8"))
+    assert parsed_toml["model"] == "gpt-5"
+    assert parsed_toml["mcp_servers"]["other"] == {"command": "npx", "args": ["-y", "x"]}
+    assert parsed_toml["mcp_servers"]["classeviva"] == {"command": "uvx", "args": ["classeviva-mcp"]}
+
+    # Commented TOML is not modified.
+    commented_toml = '# keep me\nmodel = "gpt-5"\n'
+    toml_path.write_text(commented_toml, encoding="utf-8")
+    res_commented = apply_client_change(codex, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert res_commented.status == "manual_required"
+    assert toml_path.read_text(encoding="utf-8") == commented_toml
+
+    # Goose YAML
+    goose = get_client_spec("goose")
+    yaml_path = goose.config_path(env=env)
+    assert yaml_path is not None
+    res_yaml = apply_client_change(goose, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert res_yaml.status == "configured"
+    assert "classeviva:" in yaml_path.read_text(encoding="utf-8")
+
+
+def test_setup_prefers_official_cli_when_available(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    spec = get_client_spec("claude-code")
+    invoked: list[list[str]] = []
+
+    def fake_run(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        invoked.append(argv)
+        return subprocess.CompletedProcess(argv, 0, stdout="ok", stderr="")
+
+    res = apply_client_change(
+        spec,
+        "uvx",
+        ["classeviva-mcp"],
+        env=env,
+        which=lambda name: "/usr/bin/claude" if name == "claude" else None,
+        run_proc=fake_run,
+    )
+    assert res.status == "configured"
+    assert res.method == "cli"
+    assert invoked == [["claude", "mcp", "add", "--scope", "user", "classeviva", "--", "uvx", "classeviva-mcp"]]
+
+
+def test_verify_mcp_stdio_server_runs_real_initialize_and_tools_list(tmp_path: Path) -> None:
+    env = os.environ.copy()
+    env["PYTHON_KEYRING_BACKEND"] = "keyring.backends.null.Keyring"
+    env["HOME"] = str(tmp_path / "home")
+    env["USERPROFILE"] = str(tmp_path / "home")
+    env["LOCALAPPDATA"] = str(tmp_path / "local")
+    res = verify_mcp_stdio_server(sys.executable, ["-m", "classeviva_mcp", "serve"], timeout=20.0, env=env)
+    assert res["ran"] is True
+    assert res["ok"] is True
+    assert res["server_name"] == "classeviva-mcp"
+    assert res["tools_count"] == 22
+
+
+@pytest.mark.asyncio
+async def test_cmd_setup_agent_json_dry_run_apply_and_remove(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    monkeypatch.setattr(
+        cli,
+        "_resolve_launch_command",
+        lambda: (sys.executable, ["-m", "classeviva_mcp", "serve"], "dev"),
+    )
+
+    # Dry-run JSON
+    rc_dry = await cli._cmd_setup(
+        cli.build_parser().parse_args(
+            ["setup", "--client", "cursor", "--client", "lmstudio", "--no-login", "--dry-run", "--json"]
+        )
+    )
+    assert rc_dry == 0
+    dry_data = json.loads(capsys.readouterr().out)
+    assert dry_data["dry_run"] is True
+    assert len(dry_data["changes"]) == 2
+    assert all(c["status"] == "would_configure" for c in dry_data["changes"])
+    assert dry_data["next_step"]
+
+    # Apply with --yes --no-login --json (runs real stdio server smoke test too!)
+    rc_apply = await cli._cmd_setup(
+        cli.build_parser().parse_args(
+            ["setup", "--client", "cursor", "--client", "lmstudio", "--no-login", "--yes", "--json"]
+        )
+    )
+    assert rc_apply == 0
+    apply_data = json.loads(capsys.readouterr().out)
+    assert apply_data["ok"] is True
+    assert apply_data["server_check"]["ok"] is True
+    assert apply_data["server_check"]["tools_count"] == 22
+    assert "che compiti ho domani?" in apply_data["next_step"]
+    assert "Cursor" in apply_data["next_step"]
+
+    cursor_cfg = get_client_spec("cursor").config_path(env=env)
+    assert cursor_cfg is not None and cursor_cfg.exists()
+    assert "classeviva" in json.loads(cursor_cfg.read_text(encoding="utf-8"))["mcpServers"]
+
+    # Remove with --remove --yes --json
+    rc_rm = await cli._cmd_setup(
+        cli.build_parser().parse_args(
+            ["setup", "--client", "cursor", "--remove", "--yes", "--json"]
+        )
+    )
+    assert rc_rm == 0
+    rm_data = json.loads(capsys.readouterr().out)
+    assert rm_data["action"] == "remove"
+    assert rm_data["changes"][0]["status"] == "removed"
+    assert "classeviva" not in json.loads(cursor_cfg.read_text(encoding="utf-8"))["mcpServers"]

@@ -347,7 +347,10 @@ async def _cmd_login(args: argparse.Namespace) -> int:
     print(f"  Account    : {profile.account_type.upper()}")
     print(f"  Sicurezza  : {backend_label}")
     print(f"               {backend_detail}")
-    print("  Google Classroom è separato: `classeviva-mcp classroom login --help`.")
+    print(f"  Google Classroom è separato: `{cmd} classroom login --help`.")
+    if getattr(args, "quiet_config", False):
+        print()
+        return 0
     print()
     client_name = getattr(args, "client", "generic")
     spec = get_client_spec(client_name)
@@ -374,6 +377,259 @@ async def _cmd_login(args: argparse.Namespace) -> int:
         print("  la precedenza sulle credenziali appena salvate.")
     print()
     return 0
+
+
+async def _cmd_setup(args: argparse.Namespace) -> int:
+    """Guided, idempotent end-to-end setup for humans and AI agents."""
+    from classeviva_mcp.setup_cmd import (
+        apply_client_change,
+        changes_to_dicts,
+        detect_installed_clients,
+        restart_hint,
+        verify_mcp_stdio_server,
+    )
+
+    as_json = bool(getattr(args, "json", False))
+    dry_run = bool(getattr(args, "dry_run", False))
+    remove = bool(getattr(args, "remove", False))
+    yes = bool(getattr(args, "yes", False))
+    no_login = bool(getattr(args, "no_login", False))
+    requested_clients: list[str] = list(getattr(args, "client", None) or [])
+    interactive = sys.stdin.isatty() and not yes and not as_json
+    cmd = _cli_cmd()
+
+    store = CredentialStore(allow_insecure_plaintext=args.allow_insecure_plaintext)
+    command, launch_args, launch_kind = _resolve_launch_command()
+
+    # Step 1: Login if missing (unless --no-login, --remove, or --dry-run).
+    login_info: dict[str, object] = {"status": "skipped", "required": False}
+    if not remove and not no_login:
+        try:
+            store.load()
+            login_info = {"status": "already_configured", "required": False}
+        except MissingCredentialsError:
+            login_info = {"status": "needed", "required": True}
+            if not dry_run:
+                if sys.stdin.isatty():
+                    login_ns = argparse.Namespace(
+                        allow_insecure_plaintext=args.allow_insecure_plaintext,
+                        keep_local_data=False,
+                        client="generic",
+                        quiet_config=True,
+                        browser=False,
+                    )
+                    rc = await _cmd_login(login_ns)
+                    if rc != 0:
+                        login_info["status"] = "failed"
+                        if as_json:
+                            print(
+                                json.dumps(
+                                    {
+                                        "ok": False,
+                                        "dry_run": dry_run,
+                                        "action": "setup",
+                                        "login": login_info,
+                                        "changes": [],
+                                        "server_check": {"ran": False, "ok": False, "tools_count": 0, "error": None},
+                                        "next_step": f"Riprova con `{cmd} login` nel terminale.",
+                                    },
+                                    ensure_ascii=False,
+                                    indent=2,
+                                )
+                            )
+                        return rc
+                    login_info = {"status": "logged_in", "required": False}
+                else:
+                    rc = await _setup_non_interactive_login(args)
+                    if rc != 0:
+                        login_info["status"] = "failed"
+                        if as_json:
+                            print(
+                                json.dumps(
+                                    {
+                                        "ok": False,
+                                        "dry_run": dry_run,
+                                        "action": "setup",
+                                        "login": login_info,
+                                        "changes": [],
+                                        "server_check": {"ran": False, "ok": False, "tools_count": 0, "error": None},
+                                        "next_step": f"Esegui `{cmd} login --browser` oppure riprova con `--no-login`.",
+                                    },
+                                    ensure_ascii=False,
+                                    indent=2,
+                                )
+                            )
+                        return rc
+                    login_info = {"status": "logged_in", "required": False}
+
+    # Step 2: Discover or select clients.
+    detected = detect_installed_clients()
+    if requested_clients:
+        seen_ids: list[str] = []
+        for c in requested_clients:
+            spec = get_client_spec(c)
+            if spec.id not in seen_ids:
+                seen_ids.append(spec.id)
+        selected = [get_client_spec(c) for c in seen_ids]
+    else:
+        selected = list(detected)
+
+    if interactive:
+        print()
+        print("=" * 64)
+        print("  ClasseViva MCP - Configurazione guidata" + (" (rimozione)" if remove else ""))
+        print("=" * 64)
+        if not selected:
+            print("Nessun client MCP installato rilevato automaticamente.")
+            print(f"Usa `{cmd} config --client <nome>` oppure `{cmd} setup --client <nome>`.")
+            return 0
+        if not requested_clients:
+            print("\nClient rilevati su questo computer:")
+            for idx, spec in enumerate(selected, start=1):
+                print(f"  {idx}. {spec.display_name} ({spec.id})")
+            raw_choice = input(
+                "\nQuali vuoi collegare? [Invio = tutti, numeri separati da virgola es. 1,2, oppure 'n' per annullare]: "
+            ).strip()
+            if raw_choice.lower() in ("n", "no", "q"):
+                print("Operazione annullata.")
+                return 1
+            if raw_choice:
+                picked: list[int] = []
+                for token in raw_choice.split(","):
+                    token = token.strip()
+                    if token.isdigit() and 1 <= int(token) <= len(selected):
+                        picked.append(int(token) - 1)
+                if not picked:
+                    print("Selezione non valida: operazione annullata.", file=sys.stderr)
+                    return 1
+                selected = [selected[i] for i in dict.fromkeys(picked)]
+
+    # Show preview before writing anything.
+    previews = [apply_client_change(spec, command, launch_args, remove=remove, dry_run=True) for spec in selected]
+    if interactive and not dry_run:
+        print("\nModifiche previste:")
+        for item in previews:
+            target_desc = item.path or (" ".join(item.command) if item.command else item.display_name)
+            print(f"  - {item.display_name}: {item.message} [{target_desc}]")
+        confirm = input("\nProcedere? [S/n]: ").strip().lower()
+        if confirm not in ("", "s", "si", "y", "yes"):
+            print("Operazione annullata.")
+            return 1
+
+    if not interactive and not yes and not dry_run:
+        msg = "Modalità non interattiva: passa `--yes` per applicare le modifiche o `--dry-run` per l'anteprima."
+        if as_json:
+            print(
+                json.dumps(
+                    {
+                        "ok": False,
+                        "dry_run": False,
+                        "action": "remove" if remove else "setup",
+                        "login": login_info,
+                        "detected_clients": [s.id for s in detected],
+                        "selected_clients": [s.id for s in selected],
+                        "changes": changes_to_dicts(previews),
+                        "server_check": {"ran": False, "ok": False, "tools_count": 0, "error": None},
+                        "next_step": msg,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+        else:
+            print(msg, file=sys.stderr)
+        return 2
+
+    # Step 3: Apply changes (or keep preview on dry-run).
+    changes = previews if dry_run else [
+        apply_client_change(spec, command, launch_args, remove=remove, dry_run=False) for spec in selected
+    ]
+
+    # Step 4: Verify server startup over stdio like a client does.
+    server_check: dict[str, object] = {"ran": False, "ok": True, "tools_count": 0, "error": None}
+    if not dry_run and not remove:
+        server_check = verify_mcp_stdio_server(command, launch_args)
+
+    if remove:
+        next_step = "Rimozione completata. Riavvia i client modificati."
+    elif dry_run:
+        next_step = f"Rilancia `{cmd} setup --yes` per applicare queste modifiche."
+    elif login_info.get("status") == "needed":
+        next_step = f"Completa il login con `{cmd} login`, poi {restart_hint(changes)}"
+    else:
+        next_step = restart_hint(changes)
+
+    all_ok = all(c.status != "error" for c in changes) and bool(server_check.get("ok", True))
+
+    if as_json:
+        print(
+            json.dumps(
+                {
+                    "ok": all_ok,
+                    "dry_run": dry_run,
+                    "action": "remove" if remove else "setup",
+                    "login": login_info,
+                    "launch": {
+                        "kind": launch_kind,
+                        "command": _redact_home_path(command),
+                        "args": [_redact_home_path(a) for a in launch_args],
+                    },
+                    "detected_clients": [s.id for s in detected],
+                    "selected_clients": [s.id for s in selected],
+                    "changes": changes_to_dicts(changes),
+                    "server_check": server_check,
+                    "next_step": next_step,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0 if all_ok else 1
+
+    if not changes:
+        print("Nessun client selezionato o rilevato.")
+        print(f"Puoi indicarlo a mano con `{cmd} setup --client <nome>` (es. claude-desktop, cursor, vscode).")
+    else:
+        print()
+        for item in changes:
+            tag = {
+                "configured": "[OK]",
+                "already_configured": "[OK]",
+                "removed": "[OK]",
+                "not_present": "[i] ",
+                "would_configure": "[DRY]",
+                "would_remove": "[DRY]",
+                "manual_required": "[MAN]",
+                "error": "[ERR]",
+            }.get(item.status, "[i] ")
+            print(f"{tag} {item.display_name}: {item.message}")
+            if item.backup_path:
+                print(f"     Copia di riserva: {item.backup_path}")
+            if item.status == "manual_required" and item.snippet:
+                if item.path:
+                    print(f"     Percorso: {item.path}")
+                print("     Blocco da incollare:")
+                for line in item.snippet.splitlines():
+                    print("       " + line)
+
+    if server_check.get("ran"):
+        if server_check.get("ok"):
+            print(f"\n[OK] Server MCP verificato via stdio ({server_check.get('tools_count')} strumenti pronti).")
+        else:
+            print(f"\n[FAIL] Verifica avvio server MCP: {server_check.get('error')}", file=sys.stderr)
+
+    print(f"\n{next_step}")
+    return 0 if all_ok else 1
+
+
+async def _setup_non_interactive_login(args: argparse.Namespace) -> int:
+    """Hook invoked by `setup` when stdin is non-interactive and credentials are missing."""
+    print(
+        "Errore: login richiesto in ambiente non interattivo. "
+        f"Esegui `{_cli_cmd()} login` nel terminale oppure aggiungi `--no-login`.",
+        file=sys.stderr,
+    )
+    return 1
 
 
 def _cmd_config(args: argparse.Namespace) -> int:
@@ -906,6 +1162,28 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", metavar="<comando>")
 
+    setup_p = sub.add_parser(
+        "setup",
+        help="Configura login, collega i client AI rilevati e verifica il server (ripetibile senza danni)",
+    )
+    setup_p.add_argument(
+        "--client",
+        action="append",
+        choices=CLIENT_FORMATS,
+        default=None,
+        help="Client da collegare (ripetibile): " + ", ".join(CLIENT_FORMATS),
+    )
+    setup_p.add_argument("--yes", "-y", action="store_true", help="Conferma senza chiedere input interattivo")
+    setup_p.add_argument("--dry-run", action="store_true", help="Mostra che cosa verrebbe modificato senza scrivere nulla")
+    setup_p.add_argument("--json", action="store_true", help="Stampa il riepilogo in formato JSON")
+    setup_p.add_argument("--no-login", action="store_true", help="Salta il controllo/esecuzione del login")
+    setup_p.add_argument("--remove", action="store_true", help="Rimuove la voce ClasseViva dai client selezionati")
+    setup_p.add_argument(
+        "--allow-insecure-plaintext",
+        action="store_true",
+        help="Consenti il fallback in chiaro se Keyring e DPAPI non sono disponibili",
+    )
+
     login = sub.add_parser(
         "login", help="Salva le credenziali nel Keyring di sistema e stampa il JSON MCP pronto"
     )
@@ -1121,7 +1399,9 @@ def main(argv: list[str] | None = None) -> None:
         "absences", "notices", "materials", "announcements", "snapshot",
     }
 
-    if args.command == "login":
+    if args.command == "setup":
+        sys.exit(asyncio.run(_cmd_setup(args)))
+    elif args.command == "login":
         sys.exit(asyncio.run(_cmd_login(args)))
     elif args.command == "config":
         sys.exit(_cmd_config(args))
