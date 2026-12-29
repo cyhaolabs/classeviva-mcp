@@ -90,20 +90,29 @@ def test_every_client_format_renders(client: str, monkeypatch: pytest.MonkeyPatc
     out = cli._build_ready_mcp_config(client)
     if client == "opencode":
         data = json.loads(out)
-        assert data["mcp"]["classeviva"] == {
+        assert data["mcp"]["servers"]["classeviva"] == {
             "type": "local",
             "command": [r"C:\u\uvx.exe", "classeviva-mcp"],
             "enabled": True,
         }
     elif client == "vscode":
         assert json.loads(out)["servers"]["classeviva"]["type"] == "stdio"
-    elif client == "generic":
-        assert json.loads(out)["mcpServers"]["classeviva"]["args"] == ["classeviva-mcp"]
+    elif client == "zed":
+        assert json.loads(out)["context_servers"]["classeviva"]["command"] == r"C:\u\uvx.exe"
+    elif client == "goose":
+        assert "extensions:" in out
+        assert "classeviva:" in out
     elif client == "codex":
         assert out.startswith("[mcp_servers.classeviva]")
         assert '"C:\\\\u\\\\uvx.exe"' in out  # backslashes escaped for TOML
-    else:
+    elif client == "claude-code":
         assert out.startswith("claude mcp add")
+    elif client == "gemini-cli":
+        assert out.startswith("gemini mcp add")
+    elif client == "antigravity":
+        assert out.startswith("agy mcp add")
+    else:
+        assert json.loads(out)["mcpServers"]["classeviva"]["args"] == ["classeviva-mcp"]
 
 
 # --- Login error handling ----------------------------------------------------

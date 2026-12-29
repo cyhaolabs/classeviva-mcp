@@ -14,6 +14,7 @@ from classeviva_mcp import __version__, server
 from classeviva_mcp.classroom_auth import ClassroomAuthError, connect, disconnect
 from classeviva_mcp.classroom_ical import validate_ical_url
 from classeviva_mcp.client import ClasseVivaAuthError, ClasseVivaError, SpaggiariClient
+from classeviva_mcp.clients import CLIENT_FORMATS, format_client_guidance, get_client_spec
 from classeviva_mcp.credentials import (
     CredentialStore,
     MissingCredentialsError,
@@ -22,8 +23,6 @@ from classeviva_mcp.credentials import (
 )
 from classeviva_mcp.network import detected_proxy, tls_backend_label
 from classeviva_mcp.server import _normalize_class_code, mcp
-
-CLIENT_FORMATS = ("generic", "opencode", "vscode", "codex", "claude-code")
 
 _HELP_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("Avvio e configurazione", ("setup", "demo", "login", "config", "doctor", "logout", "wipe")),
@@ -169,46 +168,22 @@ def _build_ready_mcp_config(client: str = "generic") -> str:
     ``uvx``) and never to a file inside uv's cache.
     """
     command, args, _kind = _resolve_launch_command()
-    if client == "opencode":
-        return json.dumps(
-            {
-                "$schema": "https://opencode.ai/config.json",
-                "mcp": {
-                    "classeviva": {
-                        "type": "local",
-                        "command": [command, *args],
-                        "enabled": True,
-                    }
-                },
-            },
-            indent=2,
-        )
-    if client == "vscode":
-        return json.dumps(
-            {"servers": {"classeviva": {"type": "stdio", "command": command, "args": args}}},
-            indent=2,
-        )
-    if client == "codex":
-        toml_args = ", ".join(json.dumps(a) for a in args)
-        return f"[mcp_servers.classeviva]\ncommand = {json.dumps(command)}\nargs = [{toml_args}]"
-    if client == "claude-code":
-        quoted = " ".join(json.dumps(part) for part in [command, *args])
-        return f"claude mcp add --scope user classeviva -- {quoted}"
-    return json.dumps({"mcpServers": {"classeviva": {"command": command, "args": args}}}, indent=2)
+    return get_client_spec(client).render_snippet(command, args)
 
 
-def _launch_advice() -> list[str]:
+def _launch_advice(client: str = "generic") -> list[str]:
     """Human hints about the chosen launch method (printed by login/config/doctor)."""
     _command, _args, kind = _resolve_launch_command()
     cmd = _cli_cmd()
+    label = get_client_spec(client).format_label
     if kind == "uvx":
         return [
-            "Stai usando `uvx`: la configurazione avvia il server tramite uvx e non punta alla",
+            f"Stai usando `uvx`: questo {label} avvia il server tramite uvx e non punta alla",
             "cache di uv (che viene svuotata e cambierebbe percorso). Il primo avvio",
             "dal client AI può richiedere ~30 secondi per scaricare le dipendenze.",
             "Per un avvio istantaneo e un percorso fisso installalo una volta con:",
             "    uv tool install classeviva-mcp",
-            f"e rigenera la configurazione con `{cmd} config`.",
+            f"e rigenera la configurazione con `{cmd} config --client {client}`.",
         ]
     return []
 
@@ -374,25 +349,24 @@ async def _cmd_login(args: argparse.Namespace) -> int:
     print(f"               {backend_detail}")
     print("  Google Classroom è separato: `classeviva-mcp classroom login --help`.")
     print()
+    client_name = getattr(args, "client", "generic")
+    spec = get_client_spec(client_name)
     print("-" * 64)
-    print("  CONFIGURAZIONE MCP")
+    print(f"  CONFIGURAZIONE MCP ({spec.display_name} - {spec.format_label})")
     print("-" * 64)
     print()
-    print("  1. Copia il blocco JSON qui sotto.")
-    print("  2. Incollalo nella configurazione MCP del tuo client,")
-    print("     oppure nella chat del tuo agente AI chiedendo di")
-    print("     configurare il server.")
+    for line in format_client_guidance(spec):
+        print("  " + line)
     print()
-    print("  Il JSON è specifico di questo computer: su un'altra")
-    print("  macchina esegui di nuovo `login` per ottenerne uno valido.")
-    print("  Formati per altri client: `classeviva-mcp config --client")
-    print("  opencode|vscode|codex|claude-code`.")
+    print("  La configurazione è specifica di questo computer: su un'altra")
+    print(f"  macchina esegui di nuovo `{cmd} login` o `{cmd} config`.")
+    print(f"  Altri client: `{cmd} config --client <nome>` (es. claude-desktop, cursor, vscode, codex).")
     print()
     print("-" * 64)
-    for line in _build_ready_mcp_config(getattr(args, "client", "generic")).splitlines():
+    for line in _build_ready_mcp_config(client_name).splitlines():
         print("  " + line)
     print("-" * 64)
-    for line in _launch_advice():
+    for line in _launch_advice(client_name):
         print("  " + line)
     if _env_overrides_active():
         print()
@@ -403,9 +377,13 @@ async def _cmd_login(args: argparse.Namespace) -> int:
 
 
 def _cmd_config(args: argparse.Namespace) -> int:
-    """Prints only the MCP configuration (no credentials needed)."""
-    print(_build_ready_mcp_config(args.client))
-    advice = _launch_advice()
+    """Prints the MCP configuration snippet (stdout) and OS path/format guidance (stderr)."""
+    spec = get_client_spec(args.client)
+    print(_build_ready_mcp_config(spec.id))
+    print(file=sys.stderr)
+    for line in format_client_guidance(spec):
+        print(line, file=sys.stderr)
+    advice = _launch_advice(spec.id)
     if advice:
         print(file=sys.stderr)
         for line in advice:
@@ -906,7 +884,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--client",
         choices=CLIENT_FORMATS,
         default="generic",
-        help="generic (Claude Desktop, Cursor, Antigravity...), opencode, vscode, codex, claude-code",
+        help="Client MCP: " + ", ".join(CLIENT_FORMATS),
     )
 
     doctor = sub.add_parser(
