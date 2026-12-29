@@ -187,7 +187,7 @@ def _edit_json_config(
     if existed:
         try:
             raw_text = path.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, UnicodeDecodeError) as exc:
             return ClientChange(
                 client=spec.id,
                 display_name=spec.display_name,
@@ -422,7 +422,7 @@ def _edit_toml_config(
     if existed:
         try:
             raw_text = path.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, UnicodeDecodeError) as exc:
             return ClientChange(
                 client=spec.id,
                 display_name=spec.display_name,
@@ -562,7 +562,7 @@ def _edit_yaml_config(
     if existed:
         try:
             raw_text = path.read_text(encoding="utf-8")
-        except OSError as exc:
+        except (OSError, UnicodeDecodeError) as exc:
             return ClientChange(
                 client=spec.id,
                 display_name=spec.display_name,

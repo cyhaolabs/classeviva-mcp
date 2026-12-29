@@ -238,3 +238,18 @@ async def test_cmd_setup_agent_json_dry_run_apply_and_remove(
     assert rm_data["action"] == "remove"
     assert rm_data["changes"][0]["status"] == "removed"
     assert "classeviva" not in json.loads(cursor_cfg.read_text(encoding="utf-8"))["mcpServers"]
+
+
+@pytest.mark.parametrize("client", ["cursor", "codex", "goose"])
+def test_unsupported_encoding(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, client: str) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    spec = get_client_spec(client)
+    cfg = spec.config_path(env=env)
+    assert cfg is not None
+    cfg.parent.mkdir(parents=True)
+    original = "{}".encode("utf-16")
+    cfg.write_bytes(original)
+    result = apply_client_change(spec, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert result.status == "manual_required"
+    assert cfg.read_bytes() == original
+    assert not list(cfg.parent.glob("*.bak-*"))
