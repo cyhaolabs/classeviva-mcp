@@ -43,7 +43,7 @@ jobs:
       MCPB_CLI_VERSION: 2.1.2
     steps:
       - uses: actions/checkout@v7.0.0
-      - uses: actions/setup-node@v4.4.0
+      - uses: actions/setup-node@v7.2.0
         with:
           node-version: "22"
 
