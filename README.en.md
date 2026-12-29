@@ -152,6 +152,8 @@ Source: [src/classeviva_mcp/server.py](src/classeviva_mcp/server.py).
 
 The package installs both `classeviva-mcp` and the short alias `classeviva`.
 
+**For scripts** — Starting in 1.8.0, `homework`, `materials`, and `announcements` exit with code `1` when required credentials are missing.
+
 | Group | Commands | Description |
 | --- | --- | --- |
 | Setup & account | `setup`, `demo`, `login [--browser]`, `config --client <name>`, `doctor [--json]`, `logout [--purge]`, `wipe` | Idempotent guided setup, offline demo, terminal/local-browser login, 13 client configs, privacy-safe diagnostics, cleanup. |

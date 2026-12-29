@@ -152,6 +152,8 @@ Codice sorgente: [src/classeviva_mcp/server.py](src/classeviva_mcp/server.py).
 
 Il pacchetto installa sia `classeviva-mcp` sia l'alias breve `classeviva`.
 
+**Per chi usa script** — Dalla 1.8.0, se mancano le credenziali richieste, `homework`, `materials` e `announcements` terminano con codice `1`.
+
 | Gruppo | Comandi | Descrizione |
 | --- | --- | --- |
 | Avvio e configurazione | `setup`, `demo`, `login [--browser]`, `config --client <nome>`, `doctor [--json]`, `logout [--purge]`, `wipe` | Setup completo e ripetibile, prova offline, login sicuro da terminale o browser locale, config per 13 client, diagnostica e pulizia. |

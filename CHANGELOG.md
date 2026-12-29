@@ -33,6 +33,8 @@ progetto adotta [Semantic Versioning](https://semver.org/lang/it/).
 
 ### Changed
 
+- Da questa versione, se mancano le credenziali richieste, `homework`, `materials` e
+  `announcements` terminano con codice `1`. Nella 1.7.0 in questi casi restituivano `0`.
 - Errori MCP senza login: tutti i tool che leggono dati restituiscono un messaggio leggibile
   con cosa manca, il comando esatto (adattato a `uvx` se avviato con `uvx`) e l'avviso di non
   scrivere la password in chat, invece del generico `Error executing tool`.
