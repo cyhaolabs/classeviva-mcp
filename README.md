@@ -32,6 +32,8 @@ uvx classeviva-mcp setup
 
 Fa il login in sicurezza, trova i client AI sul tuo computer, mostra prima che cosa sta per scrivere, crea una copia di riserva dei file esistenti e controlla che il server risponda.
 
+Se dopo il riavvio di Claude Desktop non vedi ClasseViva, apri **Impostazioni → Sviluppatore → Modifica configurazione** e controlla che il file sia quello indicato da `setup`.
+
 Se non hai ancora `uv`, installalo con una riga:
 
 - **Windows (PowerShell):** `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`

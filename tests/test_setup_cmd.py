@@ -417,3 +417,53 @@ async def test_remove_explains_which_backup_to_restore(
         assert str(backup) in out
     assert "prima della rimozione" in out
     assert "prima del collegamento" in out
+
+
+@pytest.mark.parametrize(
+    ("normal_exists", "private_exists", "other_packages"),
+    [(True, False, False), (False, True, False), (True, True, False), (True, True, True), (False, False, True)],
+    ids=["ordinary", "private", "both", "multiple-packages", "no-matching-file"],
+)
+def test_claude_desktop_windows_package(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, normal_exists: bool, private_exists: bool, other_packages: bool
+) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    spec = get_client_spec("claude-desktop")
+    relative = Path("Claude/claude_desktop_config.json")
+    normal = Path(env["APPDATA"]) / relative
+    packages = Path(env["LOCALAPPDATA"]) / "Packages"
+    private = packages / "Claude_pzs8sxrjxfjjc/LocalCache/Roaming" / relative
+    existing = []
+    if normal_exists:
+        existing.append(normal)
+    if private_exists:
+        existing.append(private)
+    if other_packages:
+        existing.extend(packages / name / "LocalCache/Roaming" / relative for name in ("Claude_aaa", "Claude_zzz"))
+    for path in existing:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b'{"theme":"dark"}')
+
+    target = private if private_exists else normal
+    if normal_exists or private_exists:
+        assert spec.is_installed(platform="win32", env=env)
+    for dry_run, remove in ((True, False), (False, False), (False, True)):
+        change = apply_client_change(
+            spec, "uvx", ["classeviva-mcp"], platform="win32", env=env, dry_run=dry_run, remove=remove
+        )
+        assert change.path == str(target)
+        assert str(target) in change.message
+        if dry_run:
+            assert change.status == "would_configure"
+            assert target.exists() == (target in existing)
+        else:
+            assert change.status == ("removed" if remove else "configured")
+            assert ("classeviva" in json.loads(target.read_text())["mcpServers"]) == (not remove)
+        for path in existing:
+            if path != target:
+                assert path.read_bytes() == b'{"theme":"dark"}'
+                assert not list(path.parent.glob("*.bak-*"))
+    if private_exists and not normal_exists:
+        assert not normal.exists()
+    if not private_exists:
+        assert not private.exists()

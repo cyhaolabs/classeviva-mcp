@@ -99,7 +99,12 @@ class ClientSpec:
 
         if self.id == "claude-desktop":
             if plat == "win32":
-                return appdata / "Claude" / "claude_desktop_config.json"
+                # Virtualized MSIX reads prefer an existing private copy. Other
+                # package families may belong to unrelated apps or publishers.
+                local = Path(environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
+                relative = Path("Claude") / "claude_desktop_config.json"
+                private = local / "Packages" / "Claude_pzs8sxrjxfjjc" / "LocalCache" / "Roaming" / relative
+                return private if private.is_file() else appdata / relative
             if plat == "darwin":
                 return home / "Library" / "Application Support" / "Claude" / "claude_desktop_config.json"
             return xdg / "Claude" / "claude_desktop_config.json"

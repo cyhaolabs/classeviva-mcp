@@ -32,6 +32,8 @@ uvx classeviva-mcp setup
 
 Handles login securely, finds installed AI clients, previews every change before writing, creates dated backups, and verifies that the server responds.
 
+If ClasseViva is missing after you restart Claude Desktop, open **Settings → Developer → Edit Config** and check that the file matches the path shown by `setup`.
+
 If you do not have `uv` yet, install it in one line:
 
 - **Windows (PowerShell):** `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
