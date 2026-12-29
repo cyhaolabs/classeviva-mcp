@@ -272,3 +272,18 @@ def test_preserves_symlink(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     assert result.status == "manual_required"
     assert not list(cfg.parent.glob("*.bak-*"))
     assert cfg.is_symlink() and target.read_bytes() == b"{}"
+
+
+def test_read_only_config(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    spec = get_client_spec("cursor")
+    cfg = spec.config_path(env=env)
+    assert cfg is not None
+    cfg.parent.mkdir(parents=True)
+    cfg.write_bytes(b"{}")
+    cfg.chmod(0o400)
+
+    result = apply_client_change(spec, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert result.status == "manual_required"
+    assert not list(cfg.parent.glob("*.bak-*"))
+    assert cfg.read_bytes() == b"{}"

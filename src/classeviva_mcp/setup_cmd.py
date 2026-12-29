@@ -761,6 +761,17 @@ def apply_client_change(
             message="Il file è un collegamento simbolico. Modifica a mano il file di destinazione.",
         )
 
+    if target.exists() and not (target.stat().st_mode & 0o222):
+        return ClientChange(
+            client=spec.id,
+            display_name=spec.display_name,
+            status="manual_required",
+            method="manual",
+            path=str(target),
+            snippet=None if remove else spec.render_snippet(command, args),
+            message="Il file è in sola lettura. Non è stato modificato.",
+        )
+
     if spec.format_label == "TOML":
         return _edit_toml_config(spec, target, command, args, remove=remove, dry_run=dry_run)
     if spec.format_label == "YAML":
