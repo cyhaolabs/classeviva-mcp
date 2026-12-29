@@ -8,6 +8,7 @@ import os
 import shutil
 import sys
 import webbrowser
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from classeviva_mcp import __version__, server
@@ -421,7 +422,8 @@ async def _cmd_setup(args: argparse.Namespace) -> int:
                         quiet_config=True,
                         browser=False,
                     )
-                    rc = await _cmd_login(login_ns)
+                    with redirect_stdout(sys.stderr if as_json else sys.stdout):
+                        rc = await _cmd_login(login_ns)
                     if rc != 0:
                         login_info["status"] = "failed"
                         if as_json:
@@ -443,7 +445,8 @@ async def _cmd_setup(args: argparse.Namespace) -> int:
                         return rc
                     login_info = {"status": "logged_in", "required": False}
                 else:
-                    rc = await _setup_non_interactive_login(args)
+                    with redirect_stdout(sys.stderr if as_json else sys.stdout):
+                        rc = await _setup_non_interactive_login(args)
                     if rc != 0:
                         login_info["status"] = "failed"
                         if as_json:

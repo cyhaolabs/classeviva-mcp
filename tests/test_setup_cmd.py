@@ -368,3 +368,20 @@ def test_empty_home_is_not_claude_code(tmp_path: Path, monkeypatch: pytest.Monke
     assert cfg is not None
     cfg.write_text("{}", encoding="utf-8")
     assert spec.is_installed(env=env)
+
+
+@pytest.mark.asyncio
+async def test_one_setup_document_after_browser_login(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _isolated_env(tmp_path, monkeypatch)
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
+
+    async def failed_login(args: Any) -> int:
+        print('{"ok": false, "status": "expired"}')
+        return 1
+
+    monkeypatch.setattr(cli, "_setup_non_interactive_login", failed_login)
+    args = cli.build_parser().parse_args(["setup", "--yes", "--json"])
+    assert await cli._cmd_setup(args) == 1
+    assert json.loads(capsys.readouterr().out)["login"]["status"] == "failed"
