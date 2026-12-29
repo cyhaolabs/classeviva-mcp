@@ -91,3 +91,11 @@ def test_release_workflow_triggers_only_on_release_runs_after_pypi_and_pins_acti
         is_exact_semver = bool(re.fullmatch(r"v\d+\.\d+\.\d+", pin))
         is_full_sha = bool(re.fullmatch(r"[0-9a-f]{40}", pin))
         assert is_exact_semver or is_full_sha, f"Action not pinned to exact version/SHA: {ref}"
+
+
+def test_mcpb_excludes_untracked_local_files_by_default() -> None:
+    patterns = (REPO_ROOT / ".mcpbignore").read_text(encoding="utf-8").splitlines()
+    assert patterns[0] == "*"
+    assert "!src/classeviva_mcp/*.py" in patterns
+    assert "!assets/icon.png" in patterns
+    assert "!*.py" not in patterns
