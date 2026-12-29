@@ -556,8 +556,15 @@ async def _cmd_setup(args: argparse.Namespace) -> int:
     if not dry_run and not remove:
         server_check = verify_mcp_stdio_server(command, launch_args)
 
-    if remove:
-        next_step = "Rimozione completata. Riavvia i client modificati."
+    if remove and dry_run:
+        next_step = f"Anteprima della rimozione. Per confermare rilancia `{cmd} setup --remove --yes` con gli stessi client."
+    elif remove:
+        next_step = "Riavvia i client modificati."
+        if any(change.backup_path for change in changes):
+            next_step += (
+                " La copia indicata contiene il file identico a com’era prima della rimozione. "
+                "Per tornare alla configurazione originale usa la copia creata prima del collegamento, se esiste."
+            )
     elif dry_run:
         next_step = f"Rilancia `{cmd} setup --yes` per applicare queste modifiche."
     elif login_info.get("status") == "needed":

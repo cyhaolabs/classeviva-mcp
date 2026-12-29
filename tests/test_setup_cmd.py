@@ -385,3 +385,35 @@ async def test_one_setup_document_after_browser_login(
     args = cli.build_parser().parse_args(["setup", "--yes", "--json"])
     assert await cli._cmd_setup(args) == 1
     assert json.loads(capsys.readouterr().out)["login"]["status"] == "failed"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("as_json", [False, True])
+async def test_remove_explains_which_backup_to_restore(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], as_json: bool
+) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    cfg = get_client_spec("cursor").config_path(env=env)
+    assert cfg is not None
+    cfg.parent.mkdir(parents=True)
+    before_remove = b'{"mcpServers":{"classeviva":{"command":"uvx"}}}'
+    cfg.write_bytes(before_remove)
+    args = ["setup", "--remove", "--client", "cursor", "--yes"]
+    if as_json:
+        args.append("--json")
+
+    assert await cli._cmd_setup(cli.build_parser().parse_args([*args, "--dry-run"])) == 0
+    assert "Rimozione completata" not in capsys.readouterr().out
+    assert cfg.read_bytes() == before_remove
+    assert await cli._cmd_setup(cli.build_parser().parse_args(args)) == 0
+    out = capsys.readouterr().out
+    [backup] = cfg.parent.glob("*.bak-*")
+    assert backup.read_bytes() == before_remove
+    if as_json:
+        payload = json.loads(out)
+        assert payload["changes"][0]["backup_path"] == str(backup)
+        out = payload["next_step"]
+    else:
+        assert str(backup) in out
+    assert "prima della rimozione" in out
+    assert "prima del collegamento" in out

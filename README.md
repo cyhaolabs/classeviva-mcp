@@ -152,6 +152,8 @@ Codice sorgente: [src/classeviva_mcp/server.py](src/classeviva_mcp/server.py).
 
 Il pacchetto installa sia `classeviva-mcp` sia l'alias breve `classeviva`.
 
+Per scollegare i client usa `uvx classeviva-mcp setup --remove`. Quando modifica un file, mostra il percorso della copia creata subito prima della rimozione. Per riavere il file identico a com’era prima del collegamento, ripristina la copia creata allora, se esiste.
+
 **Per chi usa script** — Dalla 1.8.0, se mancano le credenziali richieste, `homework`, `materials` e `announcements` terminano con codice `1`.
 
 | Gruppo | Comandi | Descrizione |

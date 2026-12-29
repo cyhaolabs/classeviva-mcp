@@ -152,6 +152,8 @@ Source: [src/classeviva_mcp/server.py](src/classeviva_mcp/server.py).
 
 The package installs both `classeviva-mcp` and the short alias `classeviva`.
 
+To disconnect clients, run `uvx classeviva-mcp setup --remove`. For each file it edits, the command shows the path to the backup made just before removal. To restore the exact file you had before connecting, use the backup made when you first connected, if available.
+
 **For scripts** — Starting in 1.8.0, `homework`, `materials`, and `announcements` exit with code `1` when required credentials are missing.
 
 | Group | Commands | Description |

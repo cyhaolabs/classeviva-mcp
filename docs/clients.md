@@ -8,6 +8,8 @@ uvx classeviva-mcp setup
 
 In alternativa, `uvx classeviva-mcp config --client <nome>` stampa il blocco pronto (JSON, TOML, YAML o comando) e il percorso esatto per il tuo sistema operativo. In modalità predefinita `stdio` il client avvia il server tramite pipe locali: non viene aperta alcuna porta di rete.
 
+Con `uvx classeviva-mcp setup --remove` scolleghi i client. Per ogni file modificato direttamente, il comando mostra il percorso della copia creata subito prima della rimozione. Per riavere il file identico a com’era prima del collegamento, usa la copia di quel momento, se esiste.
+
 Su una rete scolastica il server usa automaticamente il proxy di sistema e verifica i certificati con il trust store del sistema operativo (`truststore`). Usa `classeviva-mcp doctor` (o `doctor --json`) per diagnosticare problemi senza esporre dati personali.
 
 ---
