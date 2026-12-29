@@ -1,18 +1,20 @@
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import os
 import re
 import sys
 import unicodedata
+from collections.abc import Callable
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
 import httpx
-from mcp.server.mcpserver.exceptions import ResourceError
-from mcp.types import ResourceLink, TextContent
+from mcp.server.mcpserver.exceptions import ResourceError, ToolError
+from mcp.types import CallToolResult, ResourceLink, TextContent
 
 try:
     from mcp.server.mcpserver import MCPServer
@@ -27,8 +29,8 @@ from classeviva_mcp.classroom_ical import (
     fetch_classroom_materials,
     fetch_classroom_tasks,
 )
-from classeviva_mcp.client import ClasseVivaError, SpaggiariClient, validate_file_id
-from classeviva_mcp.credentials import CredentialStore
+from classeviva_mcp.client import ClasseVivaAuthError, ClasseVivaError, SpaggiariClient, validate_file_id
+from classeviva_mcp.credentials import CredentialStore, MissingCredentialsError, cli_invocation
 from classeviva_mcp.models import (
     AgendaItem,
     ClassTimetable,
@@ -375,7 +377,37 @@ def _context_out(ctx: Any, *, full_timetable: bool = True) -> dict[str, Any]:
     return out
 
 
-@mcp.tool()
+def _tool_error_result(message: str) -> CallToolResult:
+    return CallToolResult(content=[TextContent(type="text", text=message)], is_error=True)
+
+
+def _wrap_mcp_tool(fn: Callable[..., Any]) -> Callable[..., Any]:
+    """Converts domain/credential errors into readable ``CallToolResult(is_error=True)``."""
+
+    @functools.wraps(fn)
+    async def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return await fn(*args, **kwargs)
+        except ToolError as exc:
+            return _tool_error_result(str(exc))
+        except MissingCredentialsError as exc:
+            return _tool_error_result(str(exc))
+        except ClasseVivaAuthError as exc:
+            cmd = cli_invocation()
+            return _tool_error_result(
+                f"{exc} Esegui `{cmd} login` nel terminale per aggiornare le credenziali. "
+                "Non scrivere la password in chat."
+            )
+        except (ClasseVivaError, PermissionError, ValueError) as exc:
+            return _tool_error_result(str(exc))
+
+    return wrapper
+
+
+def _register_tool(fn: Callable[..., Any], **kwargs: Any) -> None:
+    mcp.tool(**kwargs)(_wrap_mcp_tool(fn))
+
+
 async def get_today_context(include_timetable: bool = False) -> dict[str, Any]:
     """Restituisce la data/ora corrente in Italia (Europe/Rome), l'anno scolastico corrente, il profilo scuola,
     l'elenco materie/professori e il contesto persistente salvato in locale (classe es. '5BI', indirizzo).
@@ -594,6 +626,8 @@ async def save_class_timetable(
 async def _classeviva_agenda(start: str, end: str) -> tuple[list[AgendaItem], list[str]]:
     try:
         return await _client.get_agenda(start, end), []
+    except MissingCredentialsError:
+        raise
     except Exception as exc:
         logger.warning("Agenda ClasseViva non disponibile: %s", type(exc).__name__)
         return [], ["ClasseViva: agenda non disponibile; compiti e verifiche non sono stati verificati."]
@@ -896,6 +930,8 @@ async def get_absences() -> dict[str, Any]:
 async def _didactics_folders() -> tuple[list[DidacticsFolder], list[str]]:
     try:
         return await _client.get_didactics(), []
+    except MissingCredentialsError:
+        raise
     except Exception as exc:
         logger.warning("Materiali didattici non disponibili: %s", type(exc).__name__)
         return [], ["Materiali didattici non disponibili: la Didattica ClasseViva non è stata verificata."]
@@ -1026,13 +1062,17 @@ async def get_classroom_announcements(
         generation = _store.classroom_generation()
         token = await _classroom_tokens.access_token(_store)
         if not token:
-            return {
-                "items": [],
-                "warnings": ["Google Classroom: gli annunci richiedono `classeviva-mcp classroom login`."],
-            }
+            cmd = cli_invocation()
+            raise MissingCredentialsError(
+                "Google Classroom non collegato: manca l'autorizzazione OAuth locale. "
+                f"Esegui `{cmd} classroom login` nel terminale per collegarlo. "
+                "Non scrivere la password in chat."
+            )
         items, warnings = await fetch_classroom_announcements(token, query=query)
         if generation != _store.classroom_generation():
             return {"items": [], "warnings": ["Google Classroom: configurazione cambiata; ripeti la richiesta."]}
+    except MissingCredentialsError:
+        raise
     except ClassroomAuthError as exc:
         return {"items": [], "warnings": [str(exc)]}
     except Exception:
@@ -1186,6 +1226,8 @@ async def get_calendar(
             raw_days = await _client.get_calendar()
         else:
             raw_days = []
+    except MissingCredentialsError:
+        raise
     except Exception as exc:  # noqa: BLE001 - resilient partial returns
         logger.warning("Calendario non disponibile: %s", type(exc).__name__)
         raw_days = []
@@ -1246,6 +1288,8 @@ async def get_notes(
             raw_notes = await _client.get_notes(period_filter=period_clean or None)
         else:
             raw_notes = []
+    except MissingCredentialsError:
+        raise
     except Exception as exc:  # noqa: BLE001 - resilient partial returns
         logger.warning("Note disciplinari non disponibili: %s", type(exc).__name__)
         raw_notes = []
@@ -1324,6 +1368,8 @@ async def get_documents() -> dict[str, Any]:
             raw_docs = await _client.get_documents()
         else:
             raw_docs = []
+    except MissingCredentialsError:
+        raise
     except Exception as exc:  # noqa: BLE001 - resilient partial returns
         logger.warning("Documenti di scrutinio non disponibili: %s", type(exc).__name__)
         raw_docs = []
@@ -1378,6 +1424,8 @@ async def get_schoolbooks(
             raw_books = await _client.get_schoolbooks(subject_filter=subj_clean or None)
         else:
             raw_books = []
+    except MissingCredentialsError:
+        raise
     except Exception as exc:  # noqa: BLE001 - resilient partial returns
         logger.warning("Libri di testo non disponibili: %s", type(exc).__name__)
         raw_books = []
@@ -1523,7 +1571,6 @@ async def get_snapshot(days_ahead: int = 7) -> dict[str, Any]:
     return result
 
 
-@mcp.tool()
 async def list_notices(
     query: str = "",
     unread_only: bool = False,
@@ -1589,7 +1636,6 @@ async def list_notices(
     }
 
 
-@mcp.tool()
 async def read_notice_pdf(
     notice_id: str,
     event_code: str = "CF",
@@ -1896,28 +1942,32 @@ mcp.resource(
     mime_type="application/json",
 )(_resource_notices)
 
+_register_tool(get_today_context)
+_register_tool(list_notices)
+_register_tool(read_notice_pdf)
+
 if not READ_ONLY_MODE:
-    mcp.tool()(update_student_context)
-    mcp.tool()(save_class_timetable)
-    mcp.tool()(get_homework)
-    mcp.tool()(get_agenda)
-    mcp.tool()(get_lessons)
-    mcp.tool()(get_grades)
-    mcp.tool()(calculate_grade_target)
-    mcp.tool()(get_absences)
-    mcp.tool()(get_snapshot)
-    mcp.tool()(list_didactics)
-    mcp.tool()(search_materials)
-    mcp.tool()(get_classroom_announcements)
-    mcp.tool()(download_didactics_item)
-    mcp.tool()(read_didactics_item)
-    mcp.tool(structured_output=False)(prepare_attachment)
+    _register_tool(update_student_context)
+    _register_tool(save_class_timetable)
+    _register_tool(get_homework)
+    _register_tool(get_agenda)
+    _register_tool(get_lessons)
+    _register_tool(get_grades)
+    _register_tool(calculate_grade_target)
+    _register_tool(get_absences)
+    _register_tool(get_snapshot)
+    _register_tool(list_didactics)
+    _register_tool(search_materials)
+    _register_tool(get_classroom_announcements)
+    _register_tool(download_didactics_item)
+    _register_tool(read_didactics_item)
+    _register_tool(prepare_attachment, structured_output=False)
     for _kind, _mime in MIME_TYPES.items():
         _register_attachment_resource(_kind, _mime)
-    mcp.tool()(get_calendar)
-    mcp.tool()(get_notes)
-    mcp.tool()(get_documents)
-    mcp.tool()(get_schoolbooks)
+    _register_tool(get_calendar)
+    _register_tool(get_notes)
+    _register_tool(get_documents)
+    _register_tool(get_schoolbooks)
     mcp.prompt()(setup)
     mcp.prompt()(daily_brief)
     mcp.prompt()(recovery_plan)

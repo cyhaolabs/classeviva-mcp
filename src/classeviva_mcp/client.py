@@ -11,7 +11,7 @@ from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
 
-from classeviva_mcp.credentials import CredentialStore, StoredCredentials
+from classeviva_mcp.credentials import CredentialStore, MissingCredentialsError, StoredCredentials
 from classeviva_mcp.models import (
     AbsenceItem,
     AgendaItem,
@@ -506,7 +506,7 @@ class SpaggiariClient:
                 school_name = " ".join(p for p in sch_parts if p).strip()
                 if school_name or school_class:
                     break
-            except ClasseVivaAuthError:
+            except (ClasseVivaAuthError, MissingCredentialsError):
                 raise
             except Exception:
                 continue
@@ -794,6 +794,8 @@ class SpaggiariClient:
                     notice_title = str(it.get("cntTitle") or "").strip()
                     was_unread = not bool(it.get("readStatus", False))
                     break
+        except (ClasseVivaAuthError, MissingCredentialsError):
+            raise
         except Exception:
             pass
         self._check_auth_generation(generation)
@@ -828,6 +830,8 @@ class SpaggiariClient:
             item_data = read_resp.json().get("item") or {}
             text_body = str(item_data.get("cntText") or item_data.get("title") or "").strip()
             marked_as_read = was_unread
+        except (ClasseVivaAuthError, MissingCredentialsError):
+            raise
         except Exception:
             pass
         self._check_auth_generation(generation)

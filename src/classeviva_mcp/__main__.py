@@ -14,11 +14,51 @@ from classeviva_mcp import __version__, server
 from classeviva_mcp.classroom_auth import ClassroomAuthError, connect, disconnect
 from classeviva_mcp.classroom_ical import validate_ical_url
 from classeviva_mcp.client import ClasseVivaAuthError, ClasseVivaError, SpaggiariClient
-from classeviva_mcp.credentials import CredentialStore, StoredCredentials, find_google_desktop_secret_files
+from classeviva_mcp.credentials import (
+    CredentialStore,
+    MissingCredentialsError,
+    StoredCredentials,
+    find_google_desktop_secret_files,
+)
 from classeviva_mcp.network import detected_proxy, tls_backend_label
 from classeviva_mcp.server import _normalize_class_code, mcp
 
 CLIENT_FORMATS = ("generic", "opencode", "vscode", "codex", "claude-code")
+
+_HELP_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Avvio e configurazione", ("setup", "demo", "login", "config", "doctor", "logout", "wipe")),
+    (
+        "Dati dal terminale (JSON)",
+        ("today", "agenda", "homework", "lessons", "grades", "absences", "notices", "materials", "announcements", "snapshot"),
+    ),
+    ("Google Classroom", ("classroom", "set-classroom-url")),
+    ("Server e accesso remoto", ("serve", "remote-setup", "remote-revoke")),
+)
+
+
+class _GroupedHelpFormatter(argparse.RawDescriptionHelpFormatter):
+    """Renders subcommands grouped by topic instead of one flat alphabetical list."""
+
+    def _format_action(self, action: argparse.Action) -> str:
+        if isinstance(action, argparse._SubParsersAction):
+            by_name = {choice.dest: choice.help or "" for choice in action._choices_actions}
+            seen: set[str] = set()
+            lines: list[str] = []
+            for group_title, names in _HELP_GROUPS:
+                present = [name for name in names if name in by_name]
+                if not present:
+                    continue
+                lines.append(f"\n  {group_title}:")
+                for name in present:
+                    seen.add(name)
+                    lines.append(f"    {name:<20} {by_name[name]}")
+            leftover = [name for name in by_name if name not in seen]
+            if leftover:
+                lines.append("\n  Altri comandi:")
+                for name in leftover:
+                    lines.append(f"    {name:<20} {by_name[name]}")
+            return "\n".join(lines).lstrip("\n") + "\n"
+        return super()._format_action(action)
 
 
 def _looks_ephemeral(path: Path) -> bool:
@@ -52,6 +92,43 @@ def _looks_ephemeral(path: Path) -> bool:
 
 def _running_from_ephemeral_env() -> bool:
     return _looks_ephemeral(Path(sys.prefix)) or _looks_ephemeral(Path(sys.executable))
+
+
+def _cli_cmd() -> str:
+    """Command prefix matching how the user invoked this process."""
+    if _running_from_ephemeral_env():
+        return "uvx classeviva-mcp"
+    return "classeviva-mcp"
+
+
+def _redact_home_path(value: Path | str) -> str:
+    """Replaces the current user's home directory prefix with ``~``."""
+    text = str(value)
+    home = Path.home()
+    candidates: list[str] = []
+    for raw in (home,):
+        s = str(raw)
+        if s and s not in candidates:
+            candidates.append(s)
+        try:
+            resolved = str(raw.resolve())
+            if resolved and resolved not in candidates:
+                candidates.append(resolved)
+        except OSError:
+            pass
+    for home_str in sorted(candidates, key=len, reverse=True):
+        if sys.platform == "win32":
+            for variant in (home_str, home_str.replace("\\", "/")):
+                if text.lower().startswith(variant.lower()):
+                    rest = text[len(variant):]
+                    if not rest or rest[0] in ("\\", "/"):
+                        return "~" + rest
+        else:
+            if text == home_str:
+                return "~"
+            if text.startswith(home_str + os.sep) or text.startswith(home_str + "/"):
+                return "~" + text[len(home_str):]
+    return text
 
 
 def _find_uvx() -> str:
@@ -123,14 +200,15 @@ def _build_ready_mcp_config(client: str = "generic") -> str:
 def _launch_advice() -> list[str]:
     """Human hints about the chosen launch method (printed by login/config/doctor)."""
     _command, _args, kind = _resolve_launch_command()
+    cmd = _cli_cmd()
     if kind == "uvx":
         return [
-            "Stai usando `uvx`: il JSON avvia il server tramite uvx e non punta alla",
+            "Stai usando `uvx`: la configurazione avvia il server tramite uvx e non punta alla",
             "cache di uv (che viene svuotata e cambierebbe percorso). Il primo avvio",
             "dal client AI può richiedere ~30 secondi per scaricare le dipendenze.",
             "Per un avvio istantaneo e un percorso fisso installalo una volta con:",
             "    uv tool install classeviva-mcp",
-            "e rigenera il JSON con `classeviva-mcp config`.",
+            f"e rigenera la configurazione con `{cmd} config`.",
         ]
     return []
 
@@ -200,15 +278,16 @@ async def _cmd_login(args: argparse.Namespace) -> int:
         print("Errore: l'utente non può contenere spazi o caratteri invisibili.", file=sys.stderr)
         return 1
 
+    cmd = _cli_cmd()
     previous = _stored_username(store)
     if previous and previous.casefold() != username.casefold():
-        print("Per cambiare account, arresta il server e usa prima `classeviva-mcp logout --purge`.", file=sys.stderr)
+        print(f"Per cambiare account, arresta il server e usa prima `{cmd} logout --purge`.", file=sys.stderr)
         return 1
     retained = any(path.exists() for path in (store.context_file, store.attachments_dir, store.didactics_dir))
     if not previous and retained and not args.keep_local_data:
         print(
-            "Esistono dati conservati da un login precedente. Per un altro account usa `logout --purge`; "
-            "per lo stesso account usa `login --keep-local-data`.",
+            f"Esistono dati conservati da un login precedente. Per un altro account usa `{cmd} logout --purge`; "
+            f"per lo stesso account usa `{cmd} login --keep-local-data`.",
             file=sys.stderr,
         )
         return 1
@@ -259,7 +338,7 @@ async def _cmd_login(args: argparse.Namespace) -> int:
         if previous:
             print(
                 "Restano salvate le credenziali precedenti: il server MCP\n"
-                "e `doctor` continueranno a usarle. Per rimuoverle: `classeviva-mcp logout`.",
+                f"e `doctor` continueranno a usarle. Per rimuoverle: `{cmd} logout`.",
                 file=sys.stderr,
             )
         return 1
@@ -337,50 +416,122 @@ def _cmd_config(args: argparse.Namespace) -> int:
 async def _cmd_doctor(args: argparse.Namespace) -> int:
     """Runs a privacy-safe diagnostic check (never prints names, grades, or passwords)."""
     store = CredentialStore(allow_insecure_plaintext=args.allow_insecure_plaintext)
-    print("=== ClasseViva MCP - Diagnostica (Privacy-Safe) ===")
+    as_json = bool(getattr(args, "json", False))
+    cmd = _cli_cmd()
     command, cmd_args, kind = _resolve_launch_command()
-    print(f"[i]  Versione {__version__}, Python {sys.version.split()[0]}, {sys.platform}")
-    print(f"[i]  Avvio consigliato  : {kind} -> {' '.join([command, *cmd_args])}")
-    if _running_from_ephemeral_env():
-        print("[i]  In esecuzione dalla cache di uv (uvx): non usare questo percorso nel JSON MCP.")
-    print(f"[i]  Rete               : proxy {detected_proxy()}; TLS {tls_backend_label()}")
+    redacted_cmd = _redact_home_path(command)
+    redacted_args = [_redact_home_path(part) for part in cmd_args]
+    redacted_data_dir = _redact_home_path(store.data_dir)
+    ephemeral = _running_from_ephemeral_env()
+    proxy_label = detected_proxy()
+    tls_label = tls_backend_label()
+
+    report: dict[str, object] = {
+        "ok": False,
+        "version": __version__,
+        "python": sys.version.split()[0],
+        "platform": sys.platform,
+        "invocation": cmd,
+        "ephemeral_env": ephemeral,
+        "launch": {"kind": kind, "command": redacted_cmd, "args": redacted_args},
+        "network": {"proxy": proxy_label, "tls": tls_label},
+        "credentials": {
+            "available": False,
+            "source": None,
+            "identifier_kind": None,
+            "data_dir": redacted_data_dir,
+            "session_cached": store.session_file.exists(),
+            "env_override": _env_overrides_active(),
+        },
+        "spaggiari": {"login_ok": False, "account_type": None, "subjects_ok": False, "error": None},
+        "next_step": None,
+    }
+
+    if not as_json:
+        print("=== ClasseViva MCP - Diagnostica (Privacy-Safe) ===")
+        print(f"[i]  Versione {__version__}, Python {sys.version.split()[0]}, {sys.platform}")
+        print(f"[i]  Avvio consigliato  : {kind} -> {' '.join([redacted_cmd, *redacted_args])}")
+        if ephemeral:
+            print("[i]  In esecuzione dalla cache di uv (uvx): non usare questo percorso nella configurazione MCP.")
+        print(f"[i]  Rete               : proxy {proxy_label}; TLS {tls_label}")
+
     try:
         creds = store.load()
         ident_kind = "email" if "@" in creds.username else "codice utente"
-        print(f"[OK] Credenziali trovate (sorgente: {creds.source}, {ident_kind})")
-        print(f"     Cartella dati      : {store.data_dir}")
-        print(f"     Sessione in cache  : {'presente' if store.session_file.exists() else 'assente'}")
-        if creds.source == "env":
-            print("[i]  CLASSEVIVA_USER/CLASSEVIVA_PASSWORD hanno la precedenza sul Keyring.")
+        creds_info = report["credentials"]
+        assert isinstance(creds_info, dict)
+        creds_info.update(
+            {
+                "available": True,
+                "source": creds.source,
+                "identifier_kind": ident_kind,
+                "session_cached": store.session_file.exists(),
+            }
+        )
+        if not as_json:
+            print(f"[OK] Credenziali trovate (sorgente: {creds.source}, {ident_kind})")
+            print(f"     Cartella dati      : {redacted_data_dir}")
+            print(f"     Sessione in cache  : {'presente' if store.session_file.exists() else 'assente'}")
+            if creds.source == "env":
+                print("[i]  CLASSEVIVA_USER/CLASSEVIVA_PASSWORD hanno la precedenza sul Keyring.")
     except Exception:
-        print("[FAIL] Credenziali ClasseViva non disponibili: esegui `classeviva-mcp login`.")
+        report["next_step"] = f"{cmd} login"
+        if as_json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(f"[FAIL] Credenziali ClasseViva non disponibili: esegui `{cmd} login`.")
         return 1
 
+    spaggiari_info = report["spaggiari"]
+    assert isinstance(spaggiari_info, dict)
     client = SpaggiariClient(store=store)
     try:
         profile = await client.get_profile()
-        print(f"[OK] Login Spaggiari riuscito (tipo account: {profile.account_type})")
+        spaggiari_info["login_ok"] = True
+        spaggiari_info["account_type"] = profile.account_type
+        if not as_json:
+            print(f"[OK] Login Spaggiari riuscito (tipo account: {profile.account_type})")
     except ClasseVivaAuthError as exc:
-        print(f"[FAIL] Login Spaggiari fallito: {exc}")
-        print("       Le credenziali salvate non sono valide: esegui `classeviva-mcp login`")
-        print("       (le vecchie vengono sostituite solo se la nuova password è corretta).")
+        spaggiari_info["error"] = str(exc)
+        report["next_step"] = f"{cmd} login"
         await client.aclose()
+        if as_json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(f"[FAIL] Login Spaggiari fallito: {exc}")
+            print(f"       Le credenziali salvate non sono valide: esegui `{cmd} login`")
+            print("       (le vecchie vengono sostituite solo se la nuova password è corretta).")
         return 1
     except Exception:
-        print("[FAIL] Login Spaggiari fallito. Controlla la connessione e riprova.")
+        spaggiari_info["error"] = "Connessione a Spaggiari non riuscita."
+        report["next_step"] = "Controlla la connessione o il proxy scolastico e riprova."
         await client.aclose()
+        if as_json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print("[FAIL] Login Spaggiari fallito. Controlla la connessione e riprova.")
         return 1
 
     try:
         await client.get_subjects()
-        print("[OK] Endpoint Materie raggiungibile.")
+        spaggiari_info["subjects_ok"] = True
+        if not as_json:
+            print("[OK] Endpoint Materie raggiungibile.")
     except Exception:
-        print("[WARN] Endpoint Materie non raggiungibile.")
+        spaggiari_info["error"] = "Endpoint Materie non raggiungibile."
+        if as_json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print("[WARN] Endpoint Materie non raggiungibile.")
         return 1
     finally:
         await client.aclose()
 
-    print("\nTUTTI I CONTROLLI SUPERATI! Il server MCP è pronto per i tuoi agent.")
+    report["ok"] = True
+    if as_json:
+        print(json.dumps(report, ensure_ascii=False, indent=2))
+    else:
+        print("\nTUTTI I CONTROLLI SUPERATI! Il server MCP è pronto per i tuoi agent.")
     return 0
 
 
@@ -533,32 +684,36 @@ async def _cmd_wipe(args: argparse.Namespace) -> int:
 
 async def _cmd_cli_tool(args: argparse.Namespace) -> int:
     cmd = args.command
-    if cmd == "today":
-        data = await server.get_today_context(include_timetable=args.timetable)
-    elif cmd == "agenda":
-        data = await server.get_agenda(start_date=args.start, end_date=args.end, kind=args.kind)
-    elif cmd == "homework":
-        data = await server.get_homework(
-            days_ahead=args.days, start_date=args.start, end_date=args.end,
-            limit=args.limit, include_details=args.details,
-        )
-    elif cmd == "lessons":
-        data = await server.get_lessons(start_date=args.start, end_date=args.end, subject=args.subject)
-    elif cmd == "grades":
-        data = await server.get_grades(subject=args.subject, period=args.period)
-    elif cmd == "absences":
-        data = await server.get_absences()
-    elif cmd == "notices":
-        data = await server.list_notices(query=args.query, unread_only=args.unread, limit=args.limit)
-    elif cmd == "materials":
-        data = await server.search_materials(query=args.query, source=args.source, limit=args.limit)
-    elif cmd == "announcements":
-        data = await server.get_classroom_announcements(query=args.query, limit=args.limit)
-    elif cmd == "snapshot":
-        data = await server.get_snapshot(days_ahead=args.days)
-    else:
-        print(f"Comando sconosciuto: {cmd}", file=sys.stderr)
-        return 2
+    try:
+        if cmd == "today":
+            data = await server.get_today_context(include_timetable=args.timetable)
+        elif cmd == "agenda":
+            data = await server.get_agenda(start_date=args.start, end_date=args.end, kind=args.kind)
+        elif cmd == "homework":
+            data = await server.get_homework(
+                days_ahead=args.days, start_date=args.start, end_date=args.end,
+                limit=args.limit, include_details=args.details,
+            )
+        elif cmd == "lessons":
+            data = await server.get_lessons(start_date=args.start, end_date=args.end, subject=args.subject)
+        elif cmd == "grades":
+            data = await server.get_grades(subject=args.subject, period=args.period)
+        elif cmd == "absences":
+            data = await server.get_absences()
+        elif cmd == "notices":
+            data = await server.list_notices(query=args.query, unread_only=args.unread, limit=args.limit)
+        elif cmd == "materials":
+            data = await server.search_materials(query=args.query, source=args.source, limit=args.limit)
+        elif cmd == "announcements":
+            data = await server.get_classroom_announcements(query=args.query, limit=args.limit)
+        elif cmd == "snapshot":
+            data = await server.get_snapshot(days_ahead=args.days)
+        else:
+            print(f"Comando sconosciuto: {cmd}", file=sys.stderr)
+            return 2
+    except (MissingCredentialsError, ClasseVivaError, PermissionError, ValueError) as exc:
+        print(f"Errore: {exc}", file=sys.stderr)
+        return 1
     if args.compact:
         print(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
     else:
@@ -713,12 +868,21 @@ def _cmd_remote_revoke(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    cmd = _cli_cmd()
+    description = (
+        "Server MCP e CLI locale per Spaggiari ClasseViva e Google Classroom.\n\n"
+        "Per partire in 3 passi:\n"
+        f"  1. Provalo senza account : {cmd} demo\n"
+        f"  2. Configura account e AI: {cmd} setup\n"
+        f"  3. Controlla che funzioni: {cmd} doctor"
+    )
     parser = argparse.ArgumentParser(
         prog="classeviva-mcp",
-        description="Server MCP e CLI per Spaggiari ClasseViva e Google Classroom",
+        description=description,
+        formatter_class=_GroupedHelpFormatter,
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    sub = parser.add_subparsers(dest="command")
+    sub = parser.add_subparsers(dest="command", metavar="<comando>")
 
     login = sub.add_parser(
         "login", help="Salva le credenziali nel Keyring di sistema e stampa il JSON MCP pronto"
@@ -753,6 +917,7 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Consenti la lettura del fallback in chiaro",
     )
+    doctor.add_argument("--json", action="store_true", help="Output JSON strutturato (privacy-safe)")
     doctor.add_argument("--verbose", action="store_true", help=argparse.SUPPRESS)
 
     set_url = sub.add_parser(
@@ -910,7 +1075,7 @@ def main(argv: list[str] | None = None) -> None:
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    if args.command not in (None, "serve"):
+    if args.command not in (None, "serve") or (args.command is None and sys.stdin.isatty()):
         # Windows consoles/pipes may use a legacy code page: never crash on output.
         for stream in (sys.stdout, sys.stderr):
             try:
@@ -946,6 +1111,11 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "remote-revoke":
         sys.exit(_cmd_remote_revoke(args))
     else:
+        if sys.stdin.isatty():
+            cmd = _cli_cmd()
+            print("Questo è il server MCP di ClasseViva: di solito lo avvia il tuo client AI.")
+            print(f"Per cominciare esegui `{cmd} setup` (oppure `{cmd} --help`).")
+            sys.exit(0)
         mcp.run()
 
 

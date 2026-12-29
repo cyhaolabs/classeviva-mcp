@@ -27,6 +27,49 @@ DPAPI_MAGIC = b"DPAPI1\n"
 CRYPTPROTECT_UI_FORBIDDEN = 0x1
 
 
+class MissingCredentialsError(RuntimeError):
+    """Raised when no ClasseViva (or required service) credentials are configured."""
+
+
+def looks_ephemeral_path(path: Path) -> bool:
+    """True when ``path`` lives inside uv's ephemeral cache (e.g. ``uvx``)."""
+    try:
+        resolved = path.resolve()
+    except OSError:
+        resolved = path
+    parts = [p.lower() for p in resolved.parts]
+    if any(p.startswith(("archive-v", "builds-v", "environments-v")) for p in parts):
+        return True
+    for first, second in zip(parts, parts[1:], strict=False):
+        if (first, second) in {("uv", "cache"), (".cache", "uv")}:
+            return True
+    cache_dir = os.environ.get("UV_CACHE_DIR", "").strip()
+    if cache_dir:
+        try:
+            resolved.relative_to(Path(cache_dir).resolve())
+            return True
+        except (ValueError, OSError):
+            pass
+    return False
+
+
+def cli_invocation() -> str:
+    """Returns the command prefix matching how the program was started."""
+    if looks_ephemeral_path(Path(sys.prefix)) or looks_ephemeral_path(Path(sys.executable)):
+        return "uvx classeviva-mcp"
+    return "classeviva-mcp"
+
+
+def missing_credentials_message(command: str | None = None) -> str:
+    """Human-readable, actionable error shown when ClasseViva login is missing."""
+    cmd = command or cli_invocation()
+    return (
+        "Credenziali ClasseViva non configurate: non hai ancora collegato il tuo account su questo computer. "
+        f"Esegui `{cmd} login` nel terminale (oppure `{cmd} setup` per configurare account e client AI). "
+        "Non scrivere la password in chat."
+    )
+
+
 def _user_data_dir() -> Path:
     if sys.platform == "win32":
         base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
@@ -341,11 +384,7 @@ class CredentialStore:
                 classroom_ical_url=env_ical, google_access_token=env_gtok,
                 preferred_profile=env_prof or account.get("preferred_profile") or "", source=source,
             )
-        raise RuntimeError(
-            "Credenziali ClasseViva non configurate. "
-            "Esegui `classeviva-mcp login` nel terminale per salvarle nel gestore credenziali di sistema, "
-            "oppure imposta CLASSEVIVA_USER e CLASSEVIVA_PASSWORD."
-        )
+        raise MissingCredentialsError(missing_credentials_message())
 
     def auth_generation(self) -> str:
         return self._generation(self.auth_generation_file)
