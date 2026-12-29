@@ -357,3 +357,14 @@ def test_duplicate_yaml_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert result.status == "manual_required"
     assert cfg.read_bytes() == original
     assert not list(cfg.parent.glob("*.bak-*"))
+
+
+def test_empty_home_is_not_claude_code(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    monkeypatch.setattr("shutil.which", lambda _: None)
+    spec = get_client_spec("claude-code")
+    assert not spec.is_installed(env=env)
+    cfg = spec.config_path(env=env)
+    assert cfg is not None
+    cfg.write_text("{}", encoding="utf-8")
+    assert spec.is_installed(env=env)

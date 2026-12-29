@@ -274,7 +274,7 @@ class ClientSpec:
         if self.cli_binary and shutil.which(self.cli_binary):
             return True
         path = self.config_path(platform=platform, env=env)
-        if path is not None and (path.exists() or path.parent.exists()):
+        if path is not None and (path.exists() or (self.id != "claude-code" and path.parent.exists())):
             return True
         legacy = self.legacy_config_path(platform=platform, env=env)
         if legacy is not None and (legacy.exists() or legacy.parent.exists()):
