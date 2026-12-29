@@ -301,3 +301,31 @@ def test_duplicate_json_keys(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert result.status == "manual_required"
     assert cfg.read_bytes() == original
     assert not list(cfg.parent.glob("*.bak-*"))
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows DACL")
+def test_setup_preserves_dacl(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    env = _isolated_env(tmp_path, monkeypatch)
+    spec = get_client_spec("cursor")
+    cfg = spec.config_path(env=env)
+    assert cfg is not None
+    cfg.parent.mkdir(parents=True)
+    import win32security as security
+
+    cfg.write_bytes(b'{"token": "fake-secret"}')
+    info = security.DACL_SECURITY_INFORMATION
+    sd = security.GetFileSecurity(str(cfg), info | security.OWNER_SECURITY_INFORMATION)
+    acl = security.ACL()
+    acl.AddAccessAllowedAce(security.ACL_REVISION, 0x1F01FF, sd.GetSecurityDescriptorOwner())
+    sd.SetSecurityDescriptorDacl(True, acl, False)
+    security.SetFileSecurity(str(cfg), info | security.PROTECTED_DACL_SECURITY_INFORMATION, sd)
+
+    def descriptor(path: Path) -> str:
+        value = security.GetFileSecurity(str(path), info)
+        return security.ConvertSecurityDescriptorToStringSecurityDescriptor(value, 1, info)
+
+    before = descriptor(cfg)
+    result = apply_client_change(spec, "uvx", ["classeviva-mcp"], env=env, which=lambda _: None)
+    assert result.status == "configured" and result.backup_path
+    assert descriptor(Path(result.backup_path)) == before
+    assert descriptor(cfg) == before

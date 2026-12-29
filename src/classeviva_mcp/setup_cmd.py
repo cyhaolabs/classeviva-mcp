@@ -81,6 +81,17 @@ def _has_hash_comments(text: str) -> bool:
     return False
 
 
+def _copy_windows_permissions(source: Path, dest: Path) -> None:
+    if os.name == "nt":
+        import win32security as security
+
+        flags = security.DACL_SECURITY_INFORMATION
+        descriptor = security.GetFileSecurity(str(source), flags)
+        if descriptor.GetSecurityDescriptorControl()[0] & security.SE_DACL_PROTECTED:
+            flags |= security.PROTECTED_DACL_SECURITY_INFORMATION
+        security.SetFileSecurity(str(dest), flags, descriptor)
+
+
 def _backup_file(path: Path, now: datetime | None = None) -> Path:
     stamp = (now or datetime.now()).strftime("%Y%m%d-%H%M%S")
     candidate = path.with_name(f"{path.name}.bak-{stamp}")
@@ -88,7 +99,13 @@ def _backup_file(path: Path, now: datetime | None = None) -> Path:
     while candidate.exists():
         candidate = path.with_name(f"{path.name}.bak-{stamp}-{counter}")
         counter += 1
-    shutil.copy2(path, candidate)
+    # Create exclusively and protect the empty file before copying any secrets.
+    with path.open("rb") as source, candidate.open("xb") as backup:
+        _copy_windows_permissions(path, candidate)
+        if os.name != "nt":
+            shutil.copymode(path, candidate)
+        shutil.copyfileobj(source, backup)
+    shutil.copystat(path, candidate)
     return candidate
 
 
@@ -97,6 +114,8 @@ def _atomic_write_text(path: Path, content: str) -> None:
     fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+            if path.exists():
+                _copy_windows_permissions(path, Path(tmp_name))
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
