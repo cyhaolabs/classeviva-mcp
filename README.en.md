@@ -6,6 +6,8 @@
 
 Connect Italy's Spaggiari ClasseViva school register to Claude, Codex, Cursor, VS Code, Gemini, and more. Runs locally on your computer, free and open source, independent project (not affiliated with Spaggiari).
 
+> **1.8.0 will be on PyPI shortly.** Until then, in the commands below use `uvx --from git+https://github.com/cyhaolabs/classeviva-mcp classeviva-mcp` instead of `uvx classeviva-mcp`.
+
 *Versione italiana in [README.md](README.md).*
 
 ![Real output of classeviva-mcp demo](assets/demo-output.png)

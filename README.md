@@ -1,14 +1,16 @@
 <!-- mcp-name: io.github.cyhaolabs/classeviva-mcp -->
 
-<img src="assets/icon.png" width="96" height="96" alt="Uno zaino con una spina elettrica">
+<img src="https://raw.githubusercontent.com/cyhaolabs/classeviva-mcp/main/assets/icon.png" width="96" height="96" alt="Uno zaino con una spina elettrica">
 
 # Chiedi alla tua AI che compiti hai domani.
 
 Collega il registro ClasseViva a Claude, Codex, Cursor, VS Code, Gemini e altri: gira sul tuo computer, è gratis ed è un progetto indipendente (non è di Spaggiari).
 
-*Also available in [English](README.en.md).*
+> **La 1.8.0 arriva su PyPI tra poco.** Finché non c'è, nei comandi qui sotto scrivi `uvx --from git+https://github.com/cyhaolabs/classeviva-mcp classeviva-mcp` al posto di `uvx classeviva-mcp`.
 
-![Esempio reale di classeviva-mcp demo](assets/demo-output.png)
+*Also available in [English](https://github.com/cyhaolabs/classeviva-mcp/blob/main/README.en.md).*
+
+![Esempio reale di classeviva-mcp demo](https://raw.githubusercontent.com/cyhaolabs/classeviva-mcp/main/assets/demo-output.png)
 
 ## Provalo subito, senza account
 
@@ -55,7 +57,7 @@ Copia e incolla questo messaggio nella chat del tuo assistente AI:
 [![Installa in Cursor](https://img.shields.io/badge/Cursor-Installa%20MCP-111111?logo=cursor&logoColor=white)](https://cyhao.dev/classeviva-mcp#cursor)
 [![Installa in LM Studio](https://img.shields.io/badge/LM%20Studio-Installa%20MCP-4B32C3)](https://lmstudio.ai/install-mcp?name=classeviva&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyJjbGFzc2V2aXZhLW1jcCJdfQ%3D%3D)
 
-Dopo il pulsante, fai il login una sola volta nel terminale con `uvx classeviva-mcp login` (oppure `uvx classeviva-mcp login --browser`). Per la configurazione manuale di tutti i 13 client vedi [docs/clients.md](docs/clients.md).
+Dopo il pulsante, fai il login una sola volta nel terminale con `uvx classeviva-mcp login` (oppure `uvx classeviva-mcp login --browser`). Per la configurazione manuale di tutti i 13 client vedi [docs/clients.md](https://github.com/cyhaolabs/classeviva-mcp/blob/main/docs/clients.md).
 
 ## Che cosa puoi chiedere
 
@@ -73,11 +75,11 @@ Dopo il pulsante, fai il login una sola volta nel terminale con `uvx classeviva-
 - **Password.** Il comando `login` usa il portachiavi del computer o, su Windows, un file cifrato legato al tuo utente. Se manca un archivio sicuro, l’opzione `--allow-insecure-plaintext` permette di salvare la password in chiaro. Evitala e non scrivere mai la password in chat.
 - **Dati accessibili.** Il client AI può leggere più dati di quelli che hai chiesto e inviarli al suo fornitore. Per esempio, per rispondere su un voto può leggere tutti i voti della materia. Il connettore gira sul tuo PC e contatta Spaggiari e, se colleghi Classroom, Google. Non gestiamo un server centrale.
 - **Circolari.** Aprire una circolare nuova la segna come letta sul registro. Spetta all’assistente chiederti prima il «sì». Il programma riceve la scelta dall’assistente e non può verificare la tua risposta in chat. Con le impostazioni predefinite, se non sa se la circolare è già letta, non la apre. Il programma non giustifica assenze, non consegna compiti e non invia messaggi.
-- **Cancellazione.** Chiudi il client AI ed esegui `classeviva-mcp wipe` per cancellare le credenziali e i dati salvati dal programma. Anche `logout --purge` rimuove le credenziali, le sessioni e i dati locali gestiti. Per rimuovere le credenziali dell’estensione usa le impostazioni di Claude Desktop. Restano le variabili d’ambiente, i file dei client e le chat già inviate. Vedi [PRIVACY.md](PRIVACY.md).
+- **Cancellazione.** Chiudi il client AI ed esegui `classeviva-mcp wipe` per cancellare le credenziali e i dati salvati dal programma. Anche `logout --purge` rimuove le credenziali, le sessioni e i dati locali gestiti. Per rimuovere le credenziali dell’estensione usa le impostazioni di Claude Desktop. Restano le variabili d’ambiente, i file dei client e le chat già inviate. Vedi [PRIVACY.md](https://github.com/cyhaolabs/classeviva-mcp/blob/main/PRIVACY.md).
 
 ## Se sei un agente
 
-Segui questi passi esatti per installare e verificare `classeviva-mcp` senza mai chiedere credenziali in chat (vedi anche [llms-install.md](llms-install.md) e [llms.txt](llms.txt)):
+Segui questi passi esatti per installare e verificare `classeviva-mcp` senza mai chiedere credenziali in chat (vedi anche [llms-install.md](https://github.com/cyhaolabs/classeviva-mcp/blob/main/llms-install.md) e [llms.txt](https://github.com/cyhaolabs/classeviva-mcp/blob/main/llms.txt)):
 
 1. **Controlla i client installati senza modificare file:**
    ```bash
@@ -128,7 +130,7 @@ L'API di ClasseViva richiede una password ClasseViva. Dal portale web di ClasseV
 Sì: `uvx classeviva-mcp demo` nel terminale, oppure `uvx classeviva-mcp serve --demo` (o `CLASSEVIVA_DEMO=1`) per provare tutti i 22 strumenti con dati finti della classe 5BI.
 
 **Posso usarlo su un PC scolastico o condiviso?**
-Meglio evitarlo su account Windows/Linux condivisi (il portachiavi protegge dagli altri utenti del sistema, non da chi usa lo stesso account). Se devi farlo, esegui `classeviva-mcp wipe --yes` prima di uscire. Vedi [SECURITY.md](SECURITY.md#computer-pubblici-o-condivisi).
+Meglio evitarlo su account Windows/Linux condivisi (il portachiavi protegge dagli altri utenti del sistema, non da chi usa lo stesso account). Se devi farlo, esegui `classeviva-mcp wipe --yes` prima di uscire. Vedi [SECURITY.md](https://github.com/cyhaolabs/classeviva-mcp/blob/main/SECURITY.md#computer-pubblici-o-condivisi).
 
 ---
 
@@ -149,7 +151,7 @@ In modalità personale sono registrati **22 strumenti**, **6 prompt** e **8 riso
 
 **Prompt MCP:** `setup`, `daily_brief`, `recovery_plan`, `notices_brief`, `recap-settimanale`, `piano-recupero-materie`.
 
-Codice sorgente: [src/classeviva_mcp/server.py](src/classeviva_mcp/server.py).
+Codice sorgente: [src/classeviva_mcp/server.py](https://github.com/cyhaolabs/classeviva-mcp/blob/main/src/classeviva_mcp/server.py).
 
 </details>
 
@@ -169,7 +171,7 @@ Per scollegare i client usa `uvx classeviva-mcp setup --remove`. Quando modifica
 | Google Classroom | `classroom setup`, `classroom login`, `classroom logout`, `set-classroom-url` | OAuth PKCE in sola lettura oppure feed `.ics` privato. |
 | Server e accesso remoto | `serve [--demo]`, `remote-setup`, `remote-revoke` | Trasporto `stdio` locale (default) o `streamable-http` con OAuth 2.1 o token bearer. |
 
-Implementazione: [src/classeviva_mcp/__main__.py](src/classeviva_mcp/__main__.py).
+Implementazione: [src/classeviva_mcp/__main__.py](https://github.com/cyhaolabs/classeviva-mcp/blob/main/src/classeviva_mcp/__main__.py).
 
 </details>
 
@@ -183,27 +185,27 @@ classeviva-mcp classroom setup
 classeviva-mcp classroom login --shred-file
 ```
 
-Se l'amministratore scolastico blocca le app OAuth esterne, usa `classeviva-mcp set-classroom-url` per leggere almeno le scadenze via `.ics`. Guida completa in [docs/classroom.md](docs/classroom.md).
+Se l'amministratore scolastico blocca le app OAuth esterne, usa `classeviva-mcp set-classroom-url` per leggere almeno le scadenze via `.ics`. Guida completa in [docs/classroom.md](https://github.com/cyhaolabs/classeviva-mcp/blob/main/docs/classroom.md).
 
 </details>
 
 <details>
 <summary>Client supportati, telefono e Discord</summary>
 
-- **13 client desktop/CLI:** Claude Desktop, Claude Code, Codex, Cursor, VS Code, Windsurf, Gemini CLI, Antigravity, opencode, LM Studio, Zed, Goose e configurazione generica (`mcpServers`). Percorsi esatti e note di compatibilità in [docs/clients.md](docs/clients.md).
-- **Telefono (Claude mobile / ChatGPT):** accesso remoto self-hosted via `streamable-http` + OAuth 2.1 dietro un tunnel HTTPS (Tailscale Funnel o Cloudflare Tunnel). Istruzioni in [docs/clients.md](docs/clients.md#accesso-remoto-da-app-compatibili).
-- **Discord:** il pacchetto non include un bot; vedi il [contratto per il ponte](docs/clients.md#discord) per inviare allegati solo nella DM del proprietario.
+- **13 client desktop/CLI:** Claude Desktop, Claude Code, Codex, Cursor, VS Code, Windsurf, Gemini CLI, Antigravity, opencode, LM Studio, Zed, Goose e configurazione generica (`mcpServers`). Percorsi esatti e note di compatibilità in [docs/clients.md](https://github.com/cyhaolabs/classeviva-mcp/blob/main/docs/clients.md).
+- **Telefono (Claude mobile / ChatGPT):** accesso remoto self-hosted via `streamable-http` + OAuth 2.1 dietro un tunnel HTTPS (Tailscale Funnel o Cloudflare Tunnel). Istruzioni in [docs/clients.md](https://github.com/cyhaolabs/classeviva-mcp/blob/main/docs/clients.md#accesso-remoto-da-app-compatibili).
+- **Discord:** il pacchetto non include un bot; vedi il [contratto per il ponte](https://github.com/cyhaolabs/classeviva-mcp/blob/main/docs/clients.md#discord) per inviare allegati solo nella DM del proprietario.
 
 </details>
 
 <details>
 <summary>Sicurezza sotto il cofano</summary>
 
-- **Salvataggio delle credenziali.** Il comando `login` verifica la password con Spaggiari prima di salvarla. Di norma usa il portachiavi del sistema o la cifratura di Windows (DPAPI). Vedi [credentials.py](src/classeviva_mcp/credentials.py).
-- **Login browser locale (`--browser`):** ascolto solo su `127.0.0.1` con porta casuale, segreto monouso nel percorso, scadenza a 5 minuti, limite 5 tentativi, controlli `Host`/`Origin`/CSRF, limite dimensione corpo, CSP stretta e zero log delle richieste in [src/classeviva_mcp/browser_login.py](src/classeviva_mcp/browser_login.py).
-- **Rete e SSRF:** allowlist host per iCal e allegati (`*.spaggiari.eu`), rispetto di proxy e certificati TLS di sistema (`truststore`), limiti di download in streaming e verifica dello stato di lettura delle circolari in [src/classeviva_mcp/client.py](src/classeviva_mcp/client.py) e [src/classeviva_mcp/classroom_auth.py](src/classeviva_mcp/classroom_auth.py).
+- **Salvataggio delle credenziali.** Il comando `login` verifica la password con Spaggiari prima di salvarla. Di norma usa il portachiavi del sistema o la cifratura di Windows (DPAPI). Vedi [credentials.py](https://github.com/cyhaolabs/classeviva-mcp/blob/main/src/classeviva_mcp/credentials.py).
+- **Login browser locale (`--browser`):** ascolto solo su `127.0.0.1` con porta casuale, segreto monouso nel percorso, scadenza a 5 minuti, limite 5 tentativi, controlli `Host`/`Origin`/CSRF, limite dimensione corpo, CSP stretta e zero log delle richieste in [src/classeviva_mcp/browser_login.py](https://github.com/cyhaolabs/classeviva-mcp/blob/main/src/classeviva_mcp/browser_login.py).
+- **Rete e SSRF:** allowlist host per iCal e allegati (`*.spaggiari.eu`), rispetto di proxy e certificati TLS di sistema (`truststore`), limiti di download in streaming e verifica dello stato di lettura delle circolari in [src/classeviva_mcp/client.py](https://github.com/cyhaolabs/classeviva-mcp/blob/main/src/classeviva_mcp/client.py) e [src/classeviva_mcp/classroom_auth.py](https://github.com/cyhaolabs/classeviva-mcp/blob/main/src/classeviva_mcp/classroom_auth.py).
 
-Documentazione completa: [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md).
+Documentazione completa: [PRIVACY.md](https://github.com/cyhaolabs/classeviva-mcp/blob/main/PRIVACY.md) · [SECURITY.md](https://github.com/cyhaolabs/classeviva-mcp/blob/main/SECURITY.md).
 
 </details>
 
@@ -217,6 +219,6 @@ uv run ruff check src tests
 uv run mypy src
 ```
 
-[Changelog](CHANGELOG.md) · [Contribuire](CONTRIBUTING.md) · [Licenza MIT](LICENSE) · [Crediti e avvisi](NOTICE.md) · [llms.txt](llms.txt) · [llms-install.md](llms-install.md)
+[Changelog](https://github.com/cyhaolabs/classeviva-mcp/blob/main/CHANGELOG.md) · [Contribuire](https://github.com/cyhaolabs/classeviva-mcp/blob/main/CONTRIBUTING.md) · [Licenza MIT](https://github.com/cyhaolabs/classeviva-mcp/blob/main/LICENSE) · [Crediti e avvisi](https://github.com/cyhaolabs/classeviva-mcp/blob/main/NOTICE.md) · [llms.txt](https://github.com/cyhaolabs/classeviva-mcp/blob/main/llms.txt) · [llms-install.md](https://github.com/cyhaolabs/classeviva-mcp/blob/main/llms-install.md)
 
 </details>

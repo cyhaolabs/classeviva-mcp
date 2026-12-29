@@ -22,6 +22,11 @@ DOC_FILES = [
 ]
 
 _LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]+)\)")
+# The Italian README is also the PyPI page, where relative links do not work.
+_OWN_FILE_RE = re.compile(
+    r"^https://(?:github\.com/cyhaolabs/classeviva-mcp/blob"
+    r"|raw\.githubusercontent\.com/cyhaolabs/classeviva-mcp)/main/"
+)
 
 
 def test_all_local_markdown_links_resolve() -> None:
@@ -31,15 +36,24 @@ def test_all_local_markdown_links_resolve() -> None:
         text = doc.read_text(encoding="utf-8")
         for match in _LINK_RE.finditer(text):
             raw_target = match.group(1).strip().split()[0]
+            raw_target = _OWN_FILE_RE.sub("/", raw_target)
             if raw_target.startswith(("http://", "https://", "mailto:", "#")):
                 continue
             path_part = raw_target.split("#", 1)[0]
             if not path_part:
                 continue
-            resolved = (doc.parent / path_part).resolve()
+            base = REPO_ROOT if path_part.startswith("/") else doc.parent
+            resolved = (base / path_part.lstrip("/")).resolve()
             if not resolved.exists():
                 broken.append(f"{doc.relative_to(REPO_ROOT)} -> {raw_target}")
     assert broken == [], f"Broken local links: {broken}"
+
+
+def test_pypi_readme_has_no_relative_links() -> None:
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    targets = [m.group(1) for m in _LINK_RE.finditer(readme)] + re.findall(r'src="([^"]+)"', readme)
+    relative = [t for t in targets if not t.startswith(("http://", "https://", "mailto:", "#"))]
+    assert relative == [], f"Relative links break on PyPI: {relative}"
 
 
 def test_readme_order_and_required_elements() -> None:
