@@ -148,21 +148,24 @@ def test_browser_login_defenses_host_origin_path_csrf_size_method_and_query(
         assert call("GET", srv.expected_path, {"Host": f"localhost:{srv.server_port}"}) == 403
 
         # 4. Missing or foreign Origin on POST -> 403
-        valid_body = urlencode({"csrf_token": srv.csrf_token, "username": "S1", "password": "pw"}).encode()
-        assert call("POST", srv.expected_path, {"Host": srv.expected_host, "Content-Type": "application/x-www-form-urlencoded"}, valid_body) == 403
-        assert call("POST", srv.expected_path, {**base_post_headers, "Origin": "https://evil.example"}, valid_body) == 403
-        assert call("POST", srv.expected_path, {**base_post_headers, "Origin": "null"}, valid_body) == 403
+        # Expect rejection on headers alone. Sending a body after the server
+        # closes races the response on Windows and can reset the connection.
+        base_post_headers["Content-Length"] = "64"
+        assert call("POST", srv.expected_path, {"Host": srv.expected_host, "Content-Type": "application/x-www-form-urlencoded", "Content-Length": "64"}) == 403
+        assert call("POST", srv.expected_path, {**base_post_headers, "Origin": "https://evil.example"}) == 403
+        assert call("POST", srv.expected_path, {**base_post_headers, "Origin": "null"}) == 403
 
         # 5. Cross-site Sec-Fetch-Site rejected -> 403
-        assert call("POST", srv.expected_path, {**base_post_headers, "Sec-Fetch-Site": "cross-site"}, valid_body) == 403
+        assert call("POST", srv.expected_path, {**base_post_headers, "Sec-Fetch-Site": "cross-site"}) == 403
 
         # 6. Wrong Content-Type rejected -> 415
-        assert call("POST", srv.expected_path, {**base_post_headers, "Content-Type": "text/plain"}, valid_body) == 415
+        assert call("POST", srv.expected_path, {**base_post_headers, "Content-Type": "text/plain"}) == 415
 
         # 7. Oversized body rejected before reading -> 413
-        oversized = b"a=" + (b"x" * (MAX_BODY_BYTES + 100))
-        assert call("POST", srv.expected_path, base_post_headers, oversized) == 413
+        oversized = {**base_post_headers, "Content-Length": str(MAX_BODY_BYTES + 100)}
+        assert call("POST", srv.expected_path, oversized) == 413
 
+        del base_post_headers["Content-Length"]
         # 8. Missing or wrong CSRF token rejected -> 403
         bad_csrf = urlencode({"csrf_token": "forged", "username": "S1", "password": "pw"}).encode()
         assert call("POST", srv.expected_path, base_post_headers, bad_csrf) == 403
