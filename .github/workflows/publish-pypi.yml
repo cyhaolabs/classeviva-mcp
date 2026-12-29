@@ -57,6 +57,8 @@ jobs:
           npx --yes "@anthropic-ai/mcpb@${MCPB_CLI_VERSION}" validate manifest.json
           npx --yes "@anthropic-ai/mcpb@${MCPB_CLI_VERSION}" pack . "$bundle"
           sha256sum "$bundle" > "${bundle}.sha256"
+          # Same file under a fixed name, so releases/latest/download/classeviva-mcp.mcpb never changes.
+          cp "$bundle" classeviva-mcp.mcpb
 
       - name: Upload .mcpb and checksum to GitHub Release
         env:
@@ -66,7 +68,7 @@ jobs:
           set -euo pipefail
           version="${TAG_NAME#v}"
           bundle="classeviva-mcp-${version}.mcpb"
-          gh release upload "$TAG_NAME" "$bundle" "${bundle}.sha256" --clobber
+          gh release upload "$TAG_NAME" "$bundle" "${bundle}.sha256" classeviva-mcp.mcpb --clobber
 
   publish-mcp-registry:
     name: Publish to Official MCP Registry

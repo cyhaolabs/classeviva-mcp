@@ -22,8 +22,8 @@ Prints a fictional school day for class 5BI (today's lessons, tomorrow's homewor
 
 ### Claude Desktop, no terminal
 
-1. Download the `.mcpb` bundle from the [latest release](https://github.com/cyhaolabs/classeviva-mcp/releases/latest).
-2. Open **Claude Desktop → Settings → Extensions** and drag the file into the window.
+1. [Download the file for Claude Desktop](https://github.com/cyhaolabs/classeviva-mcp/releases/latest/download/classeviva-mcp.mcpb). It is a single file and needs nothing else.
+2. Open **Claude Desktop → Settings → Desktop app → Extensions** and drag the file into the window.
 3. Click **Install** and enter your ClasseViva username (or email) and password. Claude Desktop manages the extension’s credentials separately from those saved by the `login` command.
 
 If Claude Desktop cannot open the `.mcpb` file, update the app or use the command below.

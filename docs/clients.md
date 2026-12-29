@@ -17,7 +17,7 @@ Su una rete scolastica il server usa automaticamente il proxy di sistema e verif
 ## I 13 client supportati
 
 ### Claude Desktop (`claude-desktop`)
-Il modo più veloce è installare il file `.mcpb` dall'ultima GitHub Release (Impostazioni → Estensioni → trascina il file): Claude Desktop gestisce le credenziali dell’estensione separatamente da quelle del comando `login`. Se il file non si apre, aggiorna Claude Desktop oppure esegui `uvx classeviva-mcp setup --client claude-desktop`.
+Il modo più veloce è scaricare [il file per Claude Desktop](https://github.com/cyhaolabs/classeviva-mcp/releases/latest/download/classeviva-mcp.mcpb) e trascinarlo in Impostazioni → App desktop → Estensioni: Claude Desktop gestisce le credenziali dell’estensione separatamente da quelle del comando `login`. Se il file non si apre, aggiorna Claude Desktop oppure esegui `uvx classeviva-mcp setup --client claude-desktop`.
 
 Per la configurazione manuale (JSON, chiave `mcpServers`), i percorsi standard sono `%APPDATA%\Claude\claude_desktop_config.json` su Windows, `~/Library/Application Support/Claude/claude_desktop_config.json` su macOS e `~/.config/Claude/claude_desktop_config.json` su Linux.
 
