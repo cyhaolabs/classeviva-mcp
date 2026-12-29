@@ -391,6 +391,48 @@ def _cmd_config(args: argparse.Namespace) -> int:
     return 0
 
 
+async def _cmd_demo(args: argparse.Namespace) -> int:
+    """Runs an offline fake school day preview using the real server code and MockTransport."""
+    from datetime import timedelta
+
+    from classeviva_mcp.demo import format_demo_day_json, format_demo_day_text
+    from classeviva_mcp.models import now_rome
+
+    server.enable_demo_mode()
+    today = now_rome().date()
+    today_iso = today.isoformat()
+    tomorrow_iso = (today + timedelta(days=1)).isoformat()
+
+    today_ctx = await server.get_today_context()
+    lessons_data = await server.get_lessons(start_date=today_iso, end_date=today_iso)
+    homework_data = await server.get_homework(start_date=tomorrow_iso, end_date=tomorrow_iso)
+    grades_data = await server.get_grades(subject="Matematica")
+    math_target = await server.calculate_grade_target(subject="Matematica", target_average=6.0)
+
+    if getattr(args, "json", False):
+        print(
+            format_demo_day_json(
+                today_ctx=today_ctx,
+                lessons_data=lessons_data,
+                homework_data=homework_data,
+                grades_data=grades_data,
+                math_target=math_target,
+            )
+        )
+    else:
+        print(
+            format_demo_day_text(
+                today_ctx=today_ctx,
+                lessons_data=lessons_data,
+                homework_data=homework_data,
+                grades_data=grades_data,
+                math_target=math_target,
+                cli_cmd=_cli_cmd(),
+            )
+        )
+    return 0
+
+
 async def _cmd_doctor(args: argparse.Namespace) -> int:
     """Runs a privacy-safe diagnostic check (never prints names, grades, or passwords)."""
     store = CredentialStore(allow_insecure_plaintext=args.allow_insecure_plaintext)
@@ -719,6 +761,8 @@ async def _cmd_logout(args: argparse.Namespace) -> int:
 
 def _cmd_serve(args: argparse.Namespace) -> int:
     """Starts the MCP server on the requested transport."""
+    if getattr(args, "demo", False) or os.getenv("CLASSEVIVA_DEMO", "").strip().lower() in ("1", "true", "yes", "on"):
+        server.enable_demo_mode()
     if args.transport == "stdio":
         mcp.run()
         return 0
@@ -887,6 +931,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Client MCP: " + ", ".join(CLIENT_FORMATS),
     )
 
+    demo = sub.add_parser(
+        "demo",
+        help="Mostra una giornata scolastica di prova senza account né rete",
+    )
+    demo.add_argument("--json", action="store_true", help="Stampa i dati di prova in formato JSON")
+
     doctor = sub.add_parser(
         "doctor", help="Verifica la connessione a Spaggiari senza stampare dati personali"
     )
@@ -991,6 +1041,11 @@ def build_parser() -> argparse.ArgumentParser:
         "serve", help="Avvia il server MCP su trasporto stdio (default) o streamable-http"
     )
     serve.add_argument(
+        "--demo",
+        action="store_true",
+        help="Modalità prova offline con dati inventati (nessuna rete, nessun portachiavi)",
+    )
+    serve.add_argument(
         "--transport",
         choices=("stdio", "streamable-http"),
         default="stdio",
@@ -1070,6 +1125,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(asyncio.run(_cmd_login(args)))
     elif args.command == "config":
         sys.exit(_cmd_config(args))
+    elif args.command == "demo":
+        sys.exit(asyncio.run(_cmd_demo(args)))
     elif args.command == "doctor":
         sys.exit(asyncio.run(_cmd_doctor(args)))
     elif args.command == "set-classroom-url":

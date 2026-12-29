@@ -65,6 +65,7 @@ def _env_flag(name: str) -> bool:
 
 # CLASSEVIVA_PUBLIC_MODE is kept as a backward-compatible alias.
 READ_ONLY_MODE = _env_flag("CLASSEVIVA_READ_ONLY_MODE") or _env_flag("CLASSEVIVA_PUBLIC_MODE")
+_DEMO_MODE = False
 
 if READ_ONLY_MODE:
     AGENT_INSTRUCTIONS = (
@@ -103,12 +104,44 @@ mcp = MCPServer("classeviva-mcp", instructions=AGENT_INSTRUCTIONS)
 
 _store = CredentialStore()
 _client = SpaggiariClient(store=_store)
-_classroom_tokens = ClassroomTokens()
+_classroom_tokens: Any = ClassroomTokens()
 _handoff = AttachmentHandoff()
 
 
+def is_demo_mode() -> bool:
+    return _DEMO_MODE
+
+
+def enable_demo_mode(*, base_date: date | None = None) -> None:
+    """Switches the server to offline demo mode using MockTransport and an isolated temp store."""
+    global _DEMO_MODE, _store, _client, _classroom_tokens
+    from classeviva_mcp import classroom_ical
+    from classeviva_mcp.demo import (
+        DemoCredentialStore,
+        _DemoClassroomTokens,
+        build_demo_classroom_transport,
+        build_demo_spaggiari_transport,
+    )
+
+    demo_store = DemoCredentialStore()
+    spaggiari_http = httpx.AsyncClient(transport=build_demo_spaggiari_transport(base_date=base_date))
+    classroom_transport = build_demo_classroom_transport(base_date=base_date)
+
+    classroom_ical.build_async_client = lambda **kwargs: httpx.AsyncClient(  # type: ignore[assignment]
+        transport=classroom_transport,
+        timeout=kwargs.get("timeout", 15.0),
+        follow_redirects=kwargs.get("follow_redirects", False),
+    )
+
+    _store = demo_store
+    _client = SpaggiariClient(store=demo_store, http_client=spaggiari_http, persist_session=False)
+    _classroom_tokens = _DemoClassroomTokens()
+    _DEMO_MODE = True
+
+
 def set_client_for_testing(client: SpaggiariClient, store: CredentialStore | None = None) -> None:
-    global _client, _store
+    global _DEMO_MODE, _client, _store
+    _DEMO_MODE = False
     _client = client
     if store is not None:
         _store = store
@@ -381,13 +414,26 @@ def _tool_error_result(message: str) -> CallToolResult:
     return CallToolResult(content=[TextContent(type="text", text=message)], is_error=True)
 
 
+def _annotate_demo_result(result: Any) -> Any:
+    if not _DEMO_MODE:
+        return result
+    from classeviva_mcp.demo import DEMO_NOTICE
+
+    if isinstance(result, dict):
+        return {"demo_mode": True, "demo_notice": DEMO_NOTICE, **result}
+    if isinstance(result, list):
+        return [TextContent(type="text", text=DEMO_NOTICE), *result]
+    return result
+
+
 def _wrap_mcp_tool(fn: Callable[..., Any]) -> Callable[..., Any]:
     """Converts domain/credential errors into readable ``CallToolResult(is_error=True)``."""
 
     @functools.wraps(fn)
     async def wrapper(*args: Any, **kwargs: Any) -> Any:
         try:
-            return await fn(*args, **kwargs)
+            result = await fn(*args, **kwargs)
+            return _annotate_demo_result(result)
         except ToolError as exc:
             return _tool_error_result(str(exc))
         except MissingCredentialsError as exc:
@@ -2014,3 +2060,6 @@ else:
 # confirmation before marking a notice as read.
 if not READ_ONLY_MODE:
     mcp.prompt()(notices_brief)
+
+if _env_flag("CLASSEVIVA_DEMO"):
+    enable_demo_mode()
