@@ -293,8 +293,8 @@ class _BrowserLoginHandler(BaseHTTPRequestHandler):
             return
 
         raw_body = self.rfile.read(length)
-        if len(raw_body) > MAX_BODY_BYTES:
-            self._send_plain_error(413, "Payload Too Large")
+        if len(raw_body) != length:
+            self._send_plain_error(400, "Bad Request: incomplete body")
             return
         try:
             decoded = raw_body.decode("utf-8")

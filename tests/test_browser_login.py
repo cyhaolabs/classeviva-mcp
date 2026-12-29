@@ -5,6 +5,7 @@ from __future__ import annotations
 import http.client
 import logging
 import re
+import socket
 import threading
 from pathlib import Path
 from typing import Any
@@ -383,3 +384,31 @@ async def test_cmd_login_browser_outputs_only_status_no_secrets(
     assert rc == 0
     assert capsys.readouterr().out.strip() == "collegato"
 
+
+
+def test_browser_login_rejects_truncated_body_before_verifying(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store, vault = _make_memory_store(tmp_path, monkeypatch)
+
+    async def ok_verifier(s: CredentialStore, c: StoredCredentials) -> str:
+        return "student"
+
+    with create_browser_login_server(store, backend_label="test", verifier=ok_verifier) as srv:
+        worker = threading.Thread(target=srv.handle_request, daemon=True)
+        worker.start()
+        partial = urlencode({"csrf_token": srv.csrf_token, "username": "S1", "password": "partial"}).encode()
+        conn = http.client.HTTPConnection(*srv.server_address, timeout=5)
+        try:
+            conn.request("POST", srv.expected_path, partial, {
+                "Origin": srv.expected_origin,
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Content-Length": str(len(partial) + 1),
+            })
+            assert conn.sock is not None
+            conn.sock.shutdown(socket.SHUT_WR)
+            assert conn.getresponse().status == 400
+        finally:
+            conn.close()
+        worker.join(timeout=3)
+        assert not srv.done and not vault and srv.attempts == 0
